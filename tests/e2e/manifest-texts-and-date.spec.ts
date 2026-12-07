@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test'
 import { today as localToday } from '../../src/server/day'
+import { openAdminPage } from './nav'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
 test('the Vertragstext is shown with its bold passages and can be formatted', async ({ page }) => {
   await page.goto('/manifest/')
-  await page.getByRole('button', { name: 'Einstellungen' }).click()
+  await openAdminPage(page, 'Einstellungen')
   await page.getByRole('tab', { name: 'Vertragstext' }).click()
 
   const panel = page.getByRole('tabpanel', { name: 'Vertrag' })
@@ -69,7 +70,7 @@ test('the manifest keeps the chosen day, and "Heute" brings it back', async ({ p
   await expect(page.getByText('Keine Registrierungen für dieses Datum.')).toBeVisible()
 
   // Leaving the screen used to be what lost the day: List is unmounted here.
-  await page.getByRole('button', { name: 'Crew' }).click()
+  await openAdminPage(page, 'Crew')
   await page.getByRole('button', { name: 'Manifest' }).click()
   await expect(dateField()).toHaveValue('2026-07-09')
 

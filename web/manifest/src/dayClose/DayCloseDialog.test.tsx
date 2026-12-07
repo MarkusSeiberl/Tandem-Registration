@@ -638,6 +638,34 @@ describe('step Kameraflieger and the mails', () => {
 })
 
 describe('final review fixes', () => {
+  it('sends a failed mail once however fast Erneut senden is pressed twice', async () => {
+    vi.mocked(api.exportDay).mockResolvedValue({
+      path: 'C:\\Export\\x.xlsx', count: 1, redemptionsWritten: 0, redemptionsPending: 0, redemptionsInvalid: 0,
+    })
+    vi.mocked(api.flyerMails).mockResolvedValue({
+      configured: true,
+      flyers: [{ id: 2, name: 'Ben', email: 'ben@x.at', guests: [{ name: 'A' }], sentAt: null, sentGuestCount: null, error: null }],
+    })
+    vi.mocked(api.sendFlyerMail).mockRejectedValue(new Error('Adresse abgelehnt'))
+    renderDialog()
+    const user = await goToCash()
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Betriebsleiter' })
+    await user.click(next())
+    await screen.findByRole('checkbox', { name: /Ben/ })
+    await user.click(next())
+    await user.click(await screen.findByRole('button', { name: 'Tagesabschluss durchführen' }))
+    const resend = await screen.findByRole('button', { name: 'Erneut senden' })
+
+    vi.mocked(api.sendFlyerMail).mockReset()
+    vi.mocked(api.sendFlyerMail).mockImplementation(() => new Promise(() => {}))
+    // Two clicks in the same tick: before React re-renders the button disabled.
+    fireEvent.click(resend)
+    fireEvent.click(resend)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.sendFlyerMail).toHaveBeenCalledTimes(1)
+  })
+
   it('waits on the Kameraflieger step until the flyers are loaded', async () => {
     let answer!: (day: api.FlyerMailsOfDay) => void
     vi.mocked(api.flyerMails).mockImplementation(() => new Promise((res) => { answer = res }))

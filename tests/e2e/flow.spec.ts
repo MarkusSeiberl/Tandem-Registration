@@ -204,6 +204,10 @@ test('guest registration flows through to manifest and xlsx export', async ({ pa
 
   await closing.getByLabel('Betriebsleiter').fill('Max Muster')
   await closing.getByRole('button', { name: 'Weiter' }).click()
+  // Nobody was assigned to film this guest, so there is nobody to mail.
+  await expect(closing.getByRole('heading', { name: 'Kameraflieger' })).toBeVisible()
+  await expect(closing.getByText('Heute keine Kameraflieger-Gäste')).toBeVisible()
+  await closing.getByRole('button', { name: 'Weiter' }).click()
   await expect(closing.getByRole('heading', { name: 'Zusammenfassung' })).toBeVisible()
 
   const [exportResponse] = await Promise.all([

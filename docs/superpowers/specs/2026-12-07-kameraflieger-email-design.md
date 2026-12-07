@@ -22,6 +22,35 @@ guided day-close dialog).
 - The app password is never sent to any client, and mail settings can only be
   changed from the manifest PC.
 
+## A flyer only with a video booking
+
+A guest's mail entry, payouts and statistics all go by `extra_booking`. A row
+with a camera flyer but no video booked would be left out of all three, so
+such a row must not be possible.
+
+Today (`web/manifest/src/Detail.tsx:200`) the Kameraflieger field is enabled
+when `extra_booking` is `video` / `video_photo` **or** the voucher covers
+video, and the save sends `camera_flyer_id: null` when the field is disabled.
+Two gaps remain:
+
+- A voucher covering video raises the booking to at least that service, but
+  the operator can lower the booking to „nur Sprung“ afterwards. The field
+  stays enabled through `voucherCoversVideo`, so the row saves with a flyer
+  and no video.
+- The server (`PATCH /api/registrations/:id`) accepts any combination.
+
+Changes:
+
+- `Detail.tsx`: `showCameraFlyer` is `extraBooking === 'video' ||
+  extraBooking === 'video_photo'` only. The voucher case is covered because
+  choosing a video voucher already raises the booking.
+- Server: when a PATCH leaves the row (stored values merged with the body)
+  with `extra_booking` not `video` / `video_photo`, `camera_flyer_id` is
+  stored as `NULL`. Clearing instead of rejecting matches what the client
+  already does and keeps older clients working.
+- Rows stored before this change are not migrated. The mail selection rule
+  below ignores them like the payouts do.
+
 ## Out of scope
 
 - Other providers via OAuth (Microsoft 365, Gmail API).
@@ -121,6 +150,9 @@ their row (or none).
 
   Bitte schick ihnen ihre Aufnahmen. Diese Daten sind nur dafür gedacht –
   bitte nicht weitergeben.
+
+  Diese E-Mail wurde automatisch verschickt. Bitte nicht darauf antworten –
+  das Postfach wird nicht gelesen. Fragen bitte direkt am Manifest.
   ```
 
 - Greeting uses the flyer's first word of `name`.
@@ -129,7 +161,8 @@ their row (or none).
 - `html` is a simple table with inline styles; `text` is the plain-text
   version with one guest per line (`Max Muster · max@example.at · +43 664 1234 · Video + Foto`).
   All guest values are HTML-escaped in `html`.
-- From: `"<senderName>" <address>`; To: the flyer's email; Reply-To: `address`.
+- From: `"<senderName>" <address>`; To: the flyer's email. No Reply-To: the
+  account's inbox is not read, which the mail says in its last paragraph.
 
 ## Remembering what was sent
 
@@ -260,11 +293,17 @@ not stop the next one. The dialog stays locked until all requests answered.
 
 ## Tests
 
-Nodemailer is replaced by a fake mailer in all automated tests.
+Unit and component tests inject a fake mailer (no network). The E2E test sends
+real mail.
 
 - `tests/flyerMail.test.ts`: guest selection (video / video_photo only, other
   dates and flyers excluded), sorting, `–` for missing values, labels, subject,
-  HTML escaping, greeting.
+  HTML escaping, greeting, the no-reply paragraph in text and html.
+- `tests/registrations.test.ts`: PATCH with a flyer and `extra_booking`
+  `none` stores `NULL`; PATCH lowering the booking of a row with a flyer clears
+  it; a video booking keeps the flyer.
+- `web/manifest/src/Detail.test.tsx`: video voucher, booking lowered to „nur
+  Sprung“ → Kameraflieger disabled and saved as `null`.
 - `tests/settings.test.ts`: GET and PUT never contain `appPassword`;
   `hasPassword`; empty password keeps the stored one; whitespace removed;
   invalid address 400; `mail` from a non-local IP 403; `clearPassword`.
@@ -278,7 +317,13 @@ Nodemailer is replaced by a fake mailer in all automated tests.
   progress, done block with partial failure and Erneut senden.
 - `web/manifest/src/Settings.test.tsx`: mail section, Ändern, read-only off the
   manifest PC, test mail result.
-- E2E: the day-close test gets one flyer with one video guest and the server
-  started with a fake mailer (environment switch used only by the test server);
-  asserts the done screen lists the flyer as sent.
-- Manual: one real test mail to the club's Gmail before the first jump day.
+- E2E: the day-close test gets one flyer with one video guest and sends through
+  the **real** Gmail account. Credentials come from the environment
+  (`TANDEM_E2E_MAIL_ADDRESS`, `TANDEM_E2E_MAIL_APP_PASSWORD`; the developer's
+  own account) and are written into the test server's config. The flyer's
+  email is that same address, so the mail lands in the developer's inbox.
+  Asserts the done screen lists the flyer as sent. Without the variables the
+  mail part of the test is skipped with a message saying which ones are
+  missing. There is no fake-mailer switch in the production server.
+- Production gets its own Gmail address. Manual check: one test mail from
+  Einstellungen before the first jump day.

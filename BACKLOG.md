@@ -8,10 +8,6 @@ item once it exists, and tick the item when it is merged.
 
 ## Open
 
-- [ ] **Email the camera flyers at day close** – store the credentials of a
-  sending email account in the settings; add one step to the Tagesabschluss
-  dialog that sends the camera flyers their email.
-  Spec: `docs/superpowers/specs/2026-12-07-kameraflieger-email-design.md`
 - [ ] **Faster manifest list** – make the manifest page quicker to use: choose
   tandem and video directly in the list row; payment possibly in a dialog
   instead of the current flow.
@@ -22,6 +18,8 @@ item once it exists, and tick the item when it is merged.
 
 ## Done
 
+- [x] Email the camera flyers their guests at day close (2026-12) –
+  spec `docs/superpowers/specs/2026-12-07-kameraflieger-email-design.md`
 - [x] Tagesabschluss as a guided dialog with Kassensturz (2026-11)
 - [x] Umsatz password and folded Verwaltung sidebar (2026-11)
 - [x] Statistik yearly report with PDF export (2026-11)

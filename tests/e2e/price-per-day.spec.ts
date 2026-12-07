@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 // src/server/day.ts. In UTC this would ask about yesterday between
 // local midnight and 02:00.
 import { today } from '../../src/server/day'
+import { openAdminPage } from './nav'
 
 // The bug this pins, end to end: the price table said 270, a guest registered at
 // 270, the table was changed to 280 — and the detail screen then said 280 while
@@ -51,8 +52,12 @@ async function registerGuest(page: Page, firstName: string) {
 // The prices live on the Tarife screen.
 async function setJumpPrice(page: Page, amount: string) {
   await page.goto('/manifest/')
-  await page.getByRole('button', { name: 'Tarife' }).click()
-  await page.getByLabel('Tandemsprung').fill(amount)
+  await openAdminPage(page, 'Tarife')
+  const field = page.getByLabel('Tandemsprung')
+  // Saving is only offered for a change, so a price that is already right
+  // (the default 270 on a fresh server) has nothing to save.
+  if ((await field.inputValue()) === amount) return
+  await field.fill(amount)
   await page.getByRole('button', { name: 'Beträge speichern' }).click()
   await expect(page.getByText('Gespeichert.')).toBeVisible()
 }

@@ -2,7 +2,7 @@ import { test, expect, afterEach } from 'vitest'
 import { promises as fs } from 'fs'
 import os from 'os'
 import path from 'path'
-import { loadConfig, saveConfig, withBoldMarkers, DEFAULT_PAYOUTS, DEFAULT_PRICES } from '../src/server/config'
+import { loadConfig, saveConfig, withBoldMarkers, DEFAULT_MAIL, DEFAULT_PAYOUTS, DEFAULT_PRICES } from '../src/server/config'
 
 const tmpDirs: string[] = []
 
@@ -110,4 +110,12 @@ test('a text without any of the known passages is left alone', () => {
 test('the Datenschutztext is not marked up behind the club back', async () => {
   const dir = await makeDir({ privacyText: 'Absprung: steht hier zufaellig' })
   expect(loadConfig(dir).privacyText).toBe('Absprung: steht hier zufaellig')
+})
+
+test('loadConfig fills the mail block per key', async () => {
+  const dir = await makeDir({ mail: { address: 'club@gmail.com' } })
+  expect(loadConfig(dir).mail).toEqual({
+    address: 'club@gmail.com', appPassword: '', senderName: 'HFSC Skydive Freistadt',
+  })
+  expect((loadConfig(await makeDir())).mail).toEqual(DEFAULT_MAIL)
 })

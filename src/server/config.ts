@@ -64,6 +64,29 @@ export interface Config {
   backupDir: string
   prices: Prices
   payouts: Payouts
+  mail: MailConfig
+}
+
+// The Gmail account the camera flyer mails are sent from. The app password is
+// a secret: routes/settings.ts never returns it, and only the manifest PC may
+// change any of this.
+export interface MailConfig {
+  address: string
+  appPassword: string
+  senderName: string
+}
+
+export const DEFAULT_MAIL: MailConfig = {
+  address: '',
+  appPassword: '',
+  senderName: 'HFSC Skydive Freistadt',
+}
+
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Set up means there is something to log in with. */
+export function mailConfigured(mail: MailConfig): boolean {
+  return mail.address !== '' && mail.appPassword !== ''
 }
 
 const CONTRACT_TEXT = `Der Tandempassagier erklärt seinen Beitritt beim HFSC-Freistadt als unterstützendes Mitglied. Mit dieser Mitgliedschaft sind keine finanziellen Verpflichtungen verbunden. Die Mitgliedschaft endet automatisch mit Ende des Jahres der Unterfertigung. Bei allen Beförderungen von Personen und Sachen mit dem vom HFSC-Freistadt gehaltenen und betriebenen Tandemfallschirmen fungiert ausschließlich der HFSC-Freistadt als Beförderer und ist damit Vertragspartner des oben namentlich angeführten Tandempassagiers. Die Durchführung von Tandemfallschirmsprüngen erfolgt nicht gewerblich, sondern nur im Rahmen der Mitgliederwerbung und zur Popularisierung des Fallschirmsports. Ein allenfalls für die Beförderung vereinbarter Kosten(Mitglieds-)beitrag fließt ungekürzt und unmittelbar dem gemeinnützigen HFSC-Freistadt zu, der damit alleiniger Vertragspartner des Tandempassagiers im Beförderungsvertrag ist. Der jeweilige Tandemmaster bzw. die Person, welche die Vereinbarungen im Zusammenhang mit der Beförderung mit dem Tandempassagier trifft, handelt als Vertreter des HFSC-Freistadt und damit nicht im eigenen Namen.
@@ -160,7 +183,7 @@ export function loadConfig(dir: string): Config {
   const def: Config = {
     exportDir: dir, contractText: CONTRACT_TEXT, privacyText: PRIVACY_TEXT,
     jumpLocation: '', backupDir: '', voucherListPath: '',
-    prices: { ...DEFAULT_PRICES }, payouts: { ...DEFAULT_PAYOUTS },
+    prices: { ...DEFAULT_PRICES }, payouts: { ...DEFAULT_PAYOUTS }, mail: { ...DEFAULT_MAIL },
   }
   try {
     const stored = JSON.parse(fs.readFileSync(p, 'utf8'))
@@ -172,6 +195,7 @@ export function loadConfig(dir: string): Config {
       ...def, ...stored,
       prices: { ...DEFAULT_PRICES, ...(stored?.prices ?? {}) },
       payouts: { ...DEFAULT_PAYOUTS, ...(stored?.payouts ?? {}) },
+      mail: { ...DEFAULT_MAIL, ...(stored?.mail ?? {}) },
     }
     return { ...merged, contractText: withBoldMarkers(merged.contractText) }
   } catch {

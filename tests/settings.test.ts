@@ -196,3 +196,110 @@ test('the voucher list path starts out empty, which switches the feature off', a
   expect(res.json().voucherListPath).toBe('')
   await app.close()
 })
+
+// --- mail account -----------------------------------------------------------
+// The manifest has no login and GET /api/settings answers any device on the
+// club WLAN, so the app password must never travel back out.
+const TABLET = '192.168.0.42'
+const withMail = (appPassword = 'secretpass') => ({
+  mail: { address: 'club@gmail.com', appPassword, senderName: 'HFSC Skydive Freistadt' },
+})
+
+test('get settings never contains the app password', async () => {
+  const { app } = testServer(withMail())
+  const local = await app.inject({ method: 'GET', url: '/api/settings' })
+  expect(local.body).not.toContain('secretpass')
+  expect(local.json().mail).toEqual({
+    address: 'club@gmail.com', senderName: 'HFSC Skydive Freistadt', hasPassword: true, editable: true,
+  })
+  const tablet = await app.inject({ method: 'GET', url: '/api/settings', remoteAddress: TABLET })
+  expect(tablet.json().mail.editable).toBe(false)
+  await app.close()
+})
+
+test('put mail stores address and password, and the answer hides it', async () => {
+  const { app, cfgRef } = testServer()
+  const res = await app.inject({
+    method: 'PUT', url: '/api/settings',
+    payload: { mail: { address: ' club@gmail.com ', appPassword: 'newpass', senderName: 'Club' } },
+  })
+  expect(res.statusCode).toBe(200)
+  expect(res.body).not.toContain('newpass')
+  expect(res.json().mail.hasPassword).toBe(true)
+  expect(cfgRef.current.mail).toEqual({ address: 'club@gmail.com', appPassword: 'newpass', senderName: 'Club' })
+  await app.close()
+})
+
+test('an empty app password keeps the stored one', async () => {
+  const { app, cfgRef } = testServer(withMail())
+  await app.inject({
+    method: 'PUT', url: '/api/settings', payload: { mail: { address: 'other@gmail.com', appPassword: '' } },
+  })
+  expect(cfgRef.current.mail.appPassword).toBe('secretpass')
+  expect(cfgRef.current.mail.address).toBe('other@gmail.com')
+  await app.close()
+})
+
+test('strips whitespace from the app password', async () => {
+  const { app, cfgRef } = testServer()
+  await app.inject({
+    method: 'PUT', url: '/api/settings',
+    payload: { mail: { address: 'club@gmail.com', appPassword: 'abcd efgh ijkl mnop' } },
+  })
+  expect(cfgRef.current.mail.appPassword).toBe('abcdefghijklmnop')
+  await app.close()
+})
+
+test('an invalid mail address is refused', async () => {
+  const { app, cfgRef } = testServer(withMail())
+  const res = await app.inject({ method: 'PUT', url: '/api/settings', payload: { mail: { address: 'nope' } } })
+  expect(res.statusCode).toBe(400)
+  expect(res.json().error).toBe('E-Mail-Adresse ungültig')
+  expect(cfgRef.current.mail.address).toBe('club@gmail.com')
+  await app.close()
+})
+
+test('mail settings cannot be changed from a tablet', async () => {
+  const { app, cfgRef } = testServer(withMail())
+  const res = await app.inject({
+    method: 'PUT', url: '/api/settings', remoteAddress: TABLET,
+    payload: { mail: { address: 'thief@gmail.com', appPassword: 'x' } },
+  })
+  expect(res.statusCode).toBe(403)
+  expect(res.json().error).toBe('E-Mail-Einstellungen nur am Manifest-PC änderbar')
+  expect(cfgRef.current.mail.address).toBe('club@gmail.com')
+  await app.close()
+})
+
+test('a non-mail PUT from a tablet still works', async () => {
+  const { app, cfgRef } = testServer(withMail())
+  const res = await app.inject({
+    method: 'PUT', url: '/api/settings', remoteAddress: TABLET, payload: { jumpLocation: 'Freistadt' },
+  })
+  expect(res.statusCode).toBe(200)
+  expect(cfgRef.current.jumpLocation).toBe('Freistadt')
+  expect(cfgRef.current.mail.appPassword).toBe('secretpass')
+  await app.close()
+})
+
+test('clearPassword with an empty address switches mail off', async () => {
+  const { app, cfgRef } = testServer(withMail())
+  await app.inject({
+    method: 'PUT', url: '/api/settings', payload: { mail: { address: '', clearPassword: true } },
+  })
+  expect(cfgRef.current.mail.address).toBe('')
+  expect(cfgRef.current.mail.appPassword).toBe('')
+  await app.close()
+})
+
+test('an empty sender name falls back to the default, and read-only fields are ignored', async () => {
+  const { app, cfgRef } = testServer(withMail())
+  await app.inject({
+    method: 'PUT', url: '/api/settings',
+    payload: { mail: { address: 'club@gmail.com', senderName: '  ', hasPassword: false, editable: false } },
+  })
+  expect(cfgRef.current.mail).toEqual({
+    address: 'club@gmail.com', appPassword: 'secretpass', senderName: 'HFSC Skydive Freistadt',
+  })
+  await app.close()
+})

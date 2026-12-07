@@ -343,7 +343,9 @@ export default function DayCloseDialog({
   const finished = result !== null
   const nextDisabled = locked ||
     (step === 'cash' && (invalid || reasonMissing)) ||
-    (step === 'manager' && managerMissing)
+    (step === 'manager' && managerMissing) ||
+    // Closing on an empty list would silently mail nobody.
+    (step === 'flyers' && flyerDay === null && flyerError === null)
 
   return (
     <dialog ref={ref} className="dc" aria-labelledby="dc-title" onCancel={handleCancel} onClose={handleNativeClose}>

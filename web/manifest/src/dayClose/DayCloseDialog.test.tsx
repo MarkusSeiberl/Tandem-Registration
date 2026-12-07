@@ -636,3 +636,20 @@ describe('step Kameraflieger and the mails', () => {
     expect(screen.queryByText(/E-Mails gesendet/)).not.toBeInTheDocument()
   })
 })
+
+describe('final review fixes', () => {
+  it('waits on the Kameraflieger step until the flyers are loaded', async () => {
+    let answer!: (day: api.FlyerMailsOfDay) => void
+    vi.mocked(api.flyerMails).mockImplementation(() => new Promise((res) => { answer = res }))
+    renderDialog()
+    const user = await goToCash()
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Betriebsleiter' })
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Kameraflieger' })
+    expect(screen.getByText('Kameraflieger werden geladen …')).toBeInTheDocument()
+    expect(next()).toBeDisabled()
+    answer({ configured: true, flyers: [] })
+    await waitFor(() => expect(next()).toBeEnabled())
+  })
+})

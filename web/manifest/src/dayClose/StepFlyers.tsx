@@ -23,6 +23,7 @@ export default function StepFlyers({ day, loadError, ticked, onToggle, disabled 
         Wer bekommt seine Tandemgäste per E-Mail? Gesendet wird nach dem Abschluss.
       </p>
       {loadError && <p className="dc-message" role="alert">{loadError}</p>}
+      {!day && !loadError && <p className="dc-hint">Kameraflieger werden geladen …</p>}
       {day && !configured && (
         <p className="dc-notice">
           E-Mail-Versand ist nicht eingerichtet

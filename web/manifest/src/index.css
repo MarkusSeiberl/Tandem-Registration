@@ -3718,3 +3718,135 @@ html:has(.save-bar) {
   .dc-seal { animation: none; }
   .dc-bar i { transition: none; }
 }
+
+/* Day close, step Kameraflieger and the mails after it ----------------------- */
+.dc-notice {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--ember);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.dc-flyers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+/* Checkbox, name, guest count; the address and any sent note sit under the
+   name so a long address never pushes the count off the row. */
+.dc-flyer {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+
+.dc-flyer input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.dc-flyer-name {
+  font-weight: 500;
+  color: var(--text-h);
+}
+
+.dc-flyer-count {
+  color: var(--text-quiet);
+}
+
+.dc-flyer-mail,
+.dc-flyer-sent,
+.dc-flyer-error,
+.dc-flyer-guests {
+  grid-column: 2 / -1;
+  font-size: 13px;
+  color: var(--text-quiet);
+}
+
+.dc-flyer-sent {
+  color: var(--accent);
+}
+
+.dc-flyer-error {
+  color: var(--error-text);
+  font-weight: 600;
+}
+
+.dc-flyer-guests summary {
+  cursor: pointer;
+}
+
+.dc-flyer-guests ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* No address, or mail not set up: still listed, so nobody is forgotten, but
+   plainly not part of what goes out. */
+.dc-flyer.off .dc-flyer-name,
+.dc-flyer.off .dc-flyer-count {
+  opacity: 0.55;
+}
+
+.dc-flyer.off .dc-flyer-mail {
+  color: var(--warn-text);
+}
+
+.dc-mails {
+  margin-top: 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+
+.dc-mails.warn {
+  border-color: var(--ember);
+}
+
+.dc-mails h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.dc-mails.warn h4 {
+  color: var(--warn-text);
+}
+
+.dc-mails ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.dc-mails li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.dc-mails li.failed .dc-sub {
+  color: var(--error-text);
+}
+
+.dc-mails .btn {
+  min-height: 34px;
+}

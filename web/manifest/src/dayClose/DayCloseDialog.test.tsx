@@ -12,6 +12,8 @@ vi.mock('../api', async (importOriginal) => ({
   dayClose: vi.fn(),
   saveDayClose: vi.fn(),
   exportDay: vi.fn(),
+  flyerMails: vi.fn(),
+  sendFlyerMail: vi.fn(),
 }))
 
 const DATE = '2026-11-08'
@@ -59,15 +61,17 @@ async function goToCash(user = userEvent.setup()) {
 
 beforeEach(() => {
   vi.mocked(api.exportDay).mockReset()
+  vi.mocked(api.sendFlyerMail).mockReset()
+  vi.mocked(api.flyerMails).mockResolvedValue({ configured: true, flyers: [] })
   vi.mocked(api.dayClose).mockResolvedValue({ ...EMPTY })
   vi.mocked(api.saveDayClose).mockImplementation(async (_d, draft) => ({ ...draft, exportedAt: null }))
 })
 
 describe('DayCloseDialog shell', () => {
-  it('opens on Tandems with four steps and no Zurück', async () => {
+  it('opens on Tandems with five steps and no Zurück', async () => {
     renderDialog()
     expect(dialog()).toBeInTheDocument()
-    expect(within(rail()).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(rail()).getAllByRole('listitem')).toHaveLength(5)
     expect(heading()).toHaveTextContent('Offene Tandems')
     expect(screen.queryByRole('button', { name: 'Zurück' })).not.toBeInTheDocument()
     expect(screen.getByText('Sonntag, 8. November 2026')).toBeInTheDocument()
@@ -273,6 +277,8 @@ describe('step Abschluss', () => {
     await user.click(next())
     await screen.findByRole('heading', { name: 'Betriebsleiter' })
     await user.click(next())
+    await screen.findByRole('heading', { name: 'Kameraflieger' })
+    await user.click(next())
     await screen.findByRole('heading', { name: 'Zusammenfassung' })
     return { ...utils, user }
   }
@@ -310,6 +316,8 @@ describe('running the Tagesabschluss', () => {
     const user = await goToCash()
     await user.click(next())
     await screen.findByRole('heading', { name: 'Betriebsleiter' })
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Kameraflieger' })
     await user.click(next())
     await screen.findByRole('heading', { name: 'Zusammenfassung' })
     return { ...utils, user }
@@ -439,6 +447,8 @@ describe('review fixes', () => {
     vi.mocked(api.exportDay).mockImplementation(() => new Promise(() => {}))
     await goToManager()
     fireEvent.click(next())
+    await screen.findByRole('heading', { name: 'Kameraflieger' })
+    fireEvent.click(next())
     const run = await screen.findByRole('button', { name: 'Tagesabschluss durchführen' })
     fireEvent.click(run, { detail: 2 })
     await new Promise((r) => setTimeout(r, 20))
@@ -451,6 +461,8 @@ describe('review fixes', () => {
   it('reopens itself if the browser closes it while the export runs', async () => {
     vi.mocked(api.exportDay).mockImplementation(() => new Promise(() => {}))
     const { props, user } = await goToManager()
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Kameraflieger' })
     await user.click(next())
     await user.click(await screen.findByRole('button', { name: 'Tagesabschluss durchführen' }))
     await screen.findByRole('heading', { name: 'Tagesabschluss läuft' })
@@ -473,5 +485,154 @@ describe('review fixes', () => {
     await user.click(screen.getByRole('button', { name: 'Abbrechen' }))
     await waitFor(() => expect(props.onClose).toHaveBeenCalled())
     expect(saveManager).toHaveBeenCalled()
+  })
+})
+
+describe('step Kameraflieger and the mails', () => {
+  const RESULT = {
+    path: 'C:\\Export\\Tandem_2026-11-08.xlsx', count: 2,
+    redemptionsWritten: 0, redemptionsPending: 0, redemptionsInvalid: 0,
+  }
+  const flyer = (over: Partial<api.FlyerMailState>): api.FlyerMailState => ({
+    id: 1, name: 'Anna', email: 'anna@x.at', guests: [{ name: 'Max Muster' }],
+    sentAt: null, sentGuestCount: null, error: null, ...over,
+  })
+  const annaF = flyer({ id: 1, name: 'Anna', guests: [{ name: 'G1' }, { name: 'G2' }, { name: 'G3' }] })
+  const benF = flyer({ id: 2, name: 'Ben', email: 'ben@x.at' })
+  const chrisF = flyer({ id: 3, name: 'Chris', email: null })
+
+  async function goToFlyers(day: api.FlyerMailsOfDay, props: Partial<Props> = {}) {
+    vi.mocked(api.flyerMails).mockResolvedValue(day)
+    const utils = renderDialog(props)
+    const user = await goToCash()
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Betriebsleiter' })
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Kameraflieger' })
+    return { ...utils, user }
+  }
+  async function closeDay(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Zusammenfassung' })
+    await user.click(screen.getByRole('button', { name: 'Tagesabschluss durchführen' }))
+  }
+
+  it('lists each flyer with their guests, ticked when never sent', async () => {
+    await goToFlyers({ configured: true, flyers: [annaF, benF] })
+    const anna = await screen.findByRole('checkbox', { name: /Anna/ })
+    expect(anna).toBeChecked()
+    expect(screen.getByText('3 Gäste')).toBeInTheDocument()
+    expect(screen.getByText('anna@x.at')).toBeInTheDocument()
+    expect(screen.getByText('1 Gast')).toBeInTheDocument()
+    expect(railStep(/Kameraflieger/)).toHaveTextContent('2 E-Mails')
+  })
+
+  it('greys out a flyer without an email address', async () => {
+    await goToFlyers({ configured: true, flyers: [chrisF] })
+    expect(await screen.findByRole('checkbox', { name: /Chris/ })).toBeDisabled()
+    expect(screen.getByText('Keine E-Mail hinterlegt – in Crew eintragen')).toBeInTheDocument()
+  })
+
+  it('says when mail is not set up, and still lets the day close', async () => {
+    await goToFlyers({ configured: false, flyers: [annaF] })
+    expect(await screen.findByText('E-Mail-Versand ist nicht eingerichtet')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Anna/ })).toBeDisabled()
+    expect(next()).toBeEnabled()
+  })
+
+  it('says when nobody filmed today', async () => {
+    await goToFlyers({ configured: true, flyers: [] })
+    expect(await screen.findByText('Heute keine Kameraflieger-Gäste')).toBeInTheDocument()
+  })
+
+  it('leaves a flyer who already has the mail unticked, and ticks them for new guests', async () => {
+    const sentAt = new Date(2026, 10, 8, 18, 42).toISOString()
+    await goToFlyers({
+      configured: true,
+      flyers: [
+        { ...annaF, sentAt, sentGuestCount: 3 },
+        { ...benF, guests: [{ name: 'A' }, { name: 'B' }], sentAt, sentGuestCount: 1 },
+      ],
+    })
+    expect(await screen.findByRole('checkbox', { name: /Anna/ })).not.toBeChecked()
+    expect(screen.getByText('gesendet am 8.11., 18:42 (3 Gäste)')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Ben/ })).toBeChecked()
+    expect(screen.getByText('gesendet am 8.11., 18:42 (1 Gast) · jetzt 2 Gäste')).toBeInTheDocument()
+  })
+
+  it('names the flyers to be mailed in the summary', async () => {
+    const { user } = await goToFlyers({ configured: true, flyers: [annaF, benF] })
+    await user.click(await screen.findByRole('checkbox', { name: /Ben/ }))
+    await user.click(next())
+    await screen.findByRole('heading', { name: 'Zusammenfassung' })
+    expect(screen.getByRole('definition', { name: 'E-Mails' })).toHaveTextContent('Anna')
+    expect(screen.getByRole('definition', { name: 'E-Mails' })).not.toHaveTextContent('Ben')
+  })
+
+  it('mails each ticked flyer after the export, in order', async () => {
+    vi.mocked(api.exportDay).mockResolvedValue(RESULT)
+    vi.mocked(api.sendFlyerMail).mockResolvedValue({ sentAt: '2026-11-08T18:00:00Z' })
+    const { user } = await goToFlyers({ configured: true, flyers: [annaF, benF, chrisF] })
+    await screen.findByRole('checkbox', { name: /Anna/ })
+    await closeDay(user)
+    expect(await screen.findByRole('heading', { name: 'Tag abgeschlossen' })).toBeInTheDocument()
+    expect(vi.mocked(api.sendFlyerMail).mock.calls).toEqual([[DATE, 1], [DATE, 2]])
+    expect(vi.mocked(api.exportDay).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(api.sendFlyerMail).mock.invocationCallOrder[0])
+    expect(screen.getByText('2 E-Mails gesendet')).toBeInTheDocument()
+  })
+
+  it('shows the mail phase while sending', async () => {
+    vi.mocked(api.exportDay).mockResolvedValue(RESULT)
+    let finish!: () => void
+    vi.mocked(api.sendFlyerMail).mockImplementation(() =>
+      new Promise((res) => { finish = () => res({ sentAt: 'x' }) }))
+    const { user } = await goToFlyers({ configured: true, flyers: [annaF] })
+    await screen.findByRole('checkbox', { name: /Anna/ })
+    await closeDay(user)
+    expect(await screen.findByText('E-Mails an Kameraflieger')).toBeInTheDocument()
+    expect(screen.getByText('0 von 1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeDisabled()
+    finish()
+    expect(await screen.findByRole('heading', { name: 'Tag abgeschlossen' })).toBeInTheDocument()
+  })
+
+  it('keeps the day closed when a mail fails, and resends only the failed one', async () => {
+    vi.mocked(api.exportDay).mockResolvedValue(RESULT)
+    vi.mocked(api.sendFlyerMail).mockImplementation(async (_d, id) => {
+      if (id === 2) throw new Error('Adresse abgelehnt')
+      return { sentAt: 'x' }
+    })
+    const { user } = await goToFlyers({ configured: true, flyers: [annaF, benF] })
+    await screen.findByRole('checkbox', { name: /Anna/ })
+    await closeDay(user)
+    expect(await screen.findByRole('heading', { name: 'Tag abgeschlossen' })).toBeInTheDocument()
+    expect(screen.getByText('1 von 2 E-Mails gesendet')).toBeInTheDocument()
+    expect(screen.getByText('Adresse abgelehnt')).toBeInTheDocument()
+
+    vi.mocked(api.sendFlyerMail).mockClear()
+    vi.mocked(api.sendFlyerMail).mockResolvedValue({ sentAt: 'x' })
+    await user.click(screen.getByRole('button', { name: 'Erneut senden' }))
+    expect(await screen.findByText('2 E-Mails gesendet')).toBeInTheDocument()
+    expect(vi.mocked(api.sendFlyerMail).mock.calls).toEqual([[DATE, 2]])
+  })
+
+  it('sends nothing when no flyer is ticked or the export fails', async () => {
+    vi.mocked(api.exportDay).mockRejectedValue(new Error('Export-Ordner nicht erreichbar.'))
+    const { user } = await goToFlyers({ configured: true, flyers: [annaF] })
+    await screen.findByRole('checkbox', { name: /Anna/ })
+    await closeDay(user)
+    expect(await screen.findByText('Tagesabschluss fehlgeschlagen')).toBeInTheDocument()
+    expect(api.sendFlyerMail).not.toHaveBeenCalled()
+  })
+
+  it('without ticked flyers there is no mail block', async () => {
+    vi.mocked(api.exportDay).mockResolvedValue(RESULT)
+    const { user } = await goToFlyers({ configured: true, flyers: [chrisF] })
+    await screen.findByRole('checkbox', { name: /Chris/ })
+    await closeDay(user)
+    expect(await screen.findByRole('heading', { name: 'Tag abgeschlossen' })).toBeInTheDocument()
+    expect(api.sendFlyerMail).not.toHaveBeenCalled()
+    expect(screen.queryByText(/E-Mails gesendet/)).not.toBeInTheDocument()
   })
 })

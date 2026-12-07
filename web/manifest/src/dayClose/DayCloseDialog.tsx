@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import { dayClose, exportDay, saveDayClose } from '../api'
-import type { CollectedVia, ExportProgress, ExportResult, Registration } from '../api'
+import { dayClose, exportDay, flyerMails, saveDayClose, sendFlyerMail } from '../api'
+import type { CollectedVia, ExportProgress, ExportResult, FlyerMailsOfDay, FlyerMailState, Registration } from '../api'
 import { useExportProgress } from '../useEvents'
 import ExportDone from './ExportDone'
 import ExportRunning from './ExportRunning'
@@ -16,6 +16,10 @@ import StepCash, { type CashInputs } from './StepCash'
 import StepManager from './StepManager'
 import StepSummary from './StepSummary'
 import StepTandems from './StepTandems'
+import StepFlyers from './StepFlyers'
+import FlyerMailResults from './FlyerMailResults'
+import { flyerMailDefault } from './flyerMailMath'
+import type { MailOutcome } from './flyerMailMath'
 
 export interface DayCloseDialogProps {
   date: string
@@ -32,11 +36,12 @@ export interface DayCloseDialogProps {
   onClose: () => void
 }
 
-type StepId = 'tandems' | 'cash' | 'manager' | 'summary'
+type StepId = 'tandems' | 'cash' | 'manager' | 'flyers' | 'summary'
 const STEPS: { id: StepId; label: string }[] = [
   { id: 'tandems', label: 'Tandems' },
   { id: 'cash', label: 'Kasse' },
   { id: 'manager', label: 'Betriebsleiter' },
+  { id: 'flyers', label: 'Kameraflieger' },
   { id: 'summary', label: 'Abschluss' },
 ]
 
@@ -71,6 +76,15 @@ export default function DayCloseDialog({
   const [result, setResult] = useState<ExportResult | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
   const starting = useRef(false)
+  // The camera flyers of the day, who is ticked, and how their mails went.
+  // Ticks live here only: they are worked out afresh each time the dialog
+  // opens, from who already has this day's mail.
+  const [flyerDay, setFlyerDay] = useState<FlyerMailsOfDay | null>(null)
+  const [flyerError, setFlyerError] = useState<string | null>(null)
+  const [ticked, setTicked] = useState<Set<number>>(new Set())
+  const [mailProgress, setMailProgress] = useState<{ done: number; total: number } | null>(null)
+  const [outcomes, setOutcomes] = useState<MailOutcome[]>([])
+  const [resending, setResending] = useState(false)
   const running = runId !== null
   const locked = busy || running
   const step = STEPS[stepIndex].id
@@ -101,6 +115,63 @@ export default function DayCloseDialog({
       })
     return () => { stale = true }
   }, [date])
+
+  useEffect(() => {
+    let stale = false
+    flyerMails(date)
+      .then((day) => {
+        if (stale) return
+        setFlyerDay(day)
+        setTicked(new Set(day.flyers.filter((f) => flyerMailDefault(f).ticked).map((f) => f.id)))
+      })
+      .catch((err: unknown) => {
+        if (!stale) setFlyerError(err instanceof Error ? err.message : 'Kameraflieger konnten nicht geladen werden')
+      })
+    return () => { stale = true }
+  }, [date])
+
+  // Who gets a mail once the day is closed, in the order the step lists them.
+  const toMail: FlyerMailState[] = flyerDay?.configured
+    ? flyerDay.flyers.filter((f) => flyerMailDefault(f).tickable && ticked.has(f.id))
+    : []
+
+  function toggleFlyer(id: number) {
+    setTicked((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  /**
+   * One request per flyer, in order. A failed flyer does not stop the next:
+   * each mail is its own thing, and the day is closed whatever they answer.
+   */
+  async function sendMails(flyers: { id: number; name: string }[]): Promise<MailOutcome[]> {
+    const done: MailOutcome[] = []
+    setMailProgress({ done: 0, total: flyers.length })
+    for (const f of flyers) {
+      try {
+        await sendFlyerMail(date, f.id)
+        done.push({ id: f.id, name: f.name, ok: true })
+      } catch (err) {
+        done.push({ id: f.id, name: f.name, ok: false, error: err instanceof Error ? err.message : 'Senden fehlgeschlagen' })
+      }
+      setMailProgress({ done: done.length, total: flyers.length })
+    }
+    return done
+  }
+
+  async function resendFailed() {
+    const failed = outcomes.filter((o) => !o.ok)
+    if (failed.length === 0 || resending) return
+    setResending(true)
+    const again = new Map((await sendMails(failed)).map((o) => [o.id, o]))
+    setMailProgress(null)
+    setOutcomes((current) => current.map((o) => again.get(o.id) ?? o))
+    setResending(false)
+  }
 
   const expected = expectedTills(rows)
   const groups = groupTandems(rows)
@@ -204,11 +275,18 @@ export default function DayCloseDialog({
       setProgress(null)
       setRunId(id)
       try {
-        setResult(await exportDay(date, id))
+        const exported = await exportDay(date, id)
+        // Only after the day is safely closed, and still inside the locked
+        // run: a mail failure must never undo or block the Tagesabschluss.
+        // sendMails catches each flyer's failure itself, so the catch below
+        // only ever sees the export's.
+        setOutcomes(toMail.length > 0 ? await sendMails(toMail) : [])
+        setResult(exported)
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Export fehlgeschlagen'
         setExportError(message === ALREADY_RUNNING ? `${ALREADY_RUNNING} (anderer Rechner).` : message)
       } finally {
+        setMailProgress(null)
         setRunId(null)
       }
     } finally {
@@ -241,6 +319,11 @@ export default function DayCloseDialog({
       case 'manager':
         if (stepIndex < 2) return ''
         return managerMissing ? 'fehlt noch' : manager.trim()
+      case 'flyers':
+        if (stepIndex < 3) return ''
+        if (flyerError !== null) return 'nicht geladen'
+        if (flyerDay !== null && !flyerDay.configured && flyerDay.flyers.length > 0) return 'nicht eingerichtet'
+        return toMail.length === 0 ? 'keine' : `${toMail.length} ${plural(toMail.length, 'E-Mail', 'E-Mails')}`
       case 'summary':
         if (result !== null) return 'Abgeschlossen'
         if (running) return 'läuft …'
@@ -324,7 +407,18 @@ export default function DayCloseDialog({
           {step === 'manager' && (
             <StepManager manager={manager} onManagerChange={onManagerChange} message={managerMessage} disabled={locked} />
           )}
-          {step === 'summary' && running && <ExportRunning progress={progress} />}
+          {step === 'flyers' && (
+            <StepFlyers
+              day={flyerDay}
+              loadError={flyerError}
+              ticked={ticked}
+              onToggle={toggleFlyer}
+              disabled={locked}
+            />
+          )}
+          {step === 'summary' && running && (
+            <ExportRunning progress={progress} mails={mailProgress} mailsPlanned={toMail.length > 0} />
+          )}
           {step === 'summary' && finished && (
             <ExportDone
               date={date}
@@ -332,7 +426,11 @@ export default function DayCloseDialog({
               diffs={{ cash: difference(counted.cash, expected.cash), card: difference(counted.card, expected.card) }}
               note={inputs.note}
               openLeft={open}
-            />
+            >
+              {outcomes.length > 0 && (
+                <FlyerMailResults outcomes={outcomes} onResend={() => void resendFailed()} resending={resending} />
+              )}
+            </ExportDone>
           )}
           {step === 'summary' && !running && !finished && (
             <StepSummary
@@ -343,6 +441,7 @@ export default function DayCloseDialog({
               note={inputs.note}
               error={exportError}
               onGoToTandems={() => setStepIndex(0)}
+              mailTo={toMail.map((f) => f.name)}
             />
           )}
         </div>

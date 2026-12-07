@@ -20,6 +20,8 @@ vi.mock('./api', () => ({
   dayManager: vi.fn(),
   saveDayManager: vi.fn(),
   dayClose: vi.fn(),
+  flyerMails: vi.fn(),
+  sendFlyerMail: vi.fn(),
   saveDayClose: vi.fn(),
 }))
 
@@ -527,6 +529,7 @@ describe('List', () => {
 
     beforeEach(() => {
       vi.mocked(api.dayClose).mockResolvedValue({ countedCash: null, countedCard: null, note: '', exportedAt: null })
+      vi.mocked(api.flyerMails).mockResolvedValue({ configured: true, flyers: [] })
       vi.mocked(api.saveDayClose).mockImplementation(async (_d, draft) => ({ ...draft, exportedAt: null }))
     })
 
@@ -633,7 +636,7 @@ describe('List', () => {
       await user.click(await within(dialog).findByRole('button', { name: 'Weiter' }))
       await user.type(await within(dialog).findByLabelText('Betriebsleiter'), 'Max Muster')
       await user.click(within(dialog).getByRole('button', { name: 'Weiter' }))
-      await within(dialog).findByRole('heading', { name: 'Zusammenfassung' })
+      await within(dialog).findByRole('heading', { name: 'Kameraflieger' })
       expect(api.saveDayManager).toHaveBeenCalledWith('2026-07-09', 'Max Muster')
     })
 

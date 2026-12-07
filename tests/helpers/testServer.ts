@@ -7,6 +7,7 @@ import { DEFAULT_MAIL, DEFAULT_PAYOUTS, DEFAULT_PRICES } from '../../src/server/
 import type { Config } from '../../src/server/config'
 import type { PickPath } from '../../src/server/routes/pickPath'
 import type { UpdateControls } from '../../src/server/routes/update'
+import type { MailerFactory } from '../../src/server/mailer'
 
 const templateBytes = fs.readFileSync(
   path.join(__dirname, '..', '..', 'assets', 'Befoerderungsvertrag.pdf')
@@ -21,7 +22,8 @@ export function testServer(
   pickPath?: PickPath,
   shutdown?: () => void,
   update?: UpdateControls,
-  now?: () => Date
+  now?: () => Date,
+  mailer?: MailerFactory,
 ) {
   const cfgRef = {
     current: {
@@ -39,7 +41,9 @@ export function testServer(
   }
   const db = openDb(':memory:')
   return {
-    app: buildServer(db, cfgRef, templateBytes, urkundeBytes, undefined, notify, pickPath, shutdown, update, now),
+    app: buildServer(db, cfgRef, templateBytes, urkundeBytes, undefined, notify, pickPath, shutdown, update, now,
+      // Never the real one: a test must not send mail by accident.
+      mailer ?? (() => ({ send: async () => { throw new Error('no mailer in this test') } }))),
     cfgRef,
     db,
   }

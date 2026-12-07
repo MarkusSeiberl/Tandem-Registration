@@ -19,6 +19,9 @@ import { registerPathRoutes } from './routes/paths'
 import type { PickPath } from './routes/pickPath'
 import { registerUrkundeRoutes } from './routes/urkunde'
 import type { Config } from './config'
+import { registerFlyerMailRoutes } from './routes/flyerMails'
+import { createMailer } from './mailer'
+import type { MailerFactory } from './mailer'
 
 export function buildServer(
   db: Database,
@@ -35,6 +38,8 @@ export function buildServer(
   update?: UpdateControls,
   // Tests pin the date the yearly report counts as today.
   now?: () => Date,
+  // Tests swap in a mailer that records instead of sending.
+  mailer: MailerFactory = createMailer,
 ): FastifyInstance {
   const app = Fastify({ bodyLimit: 5 * 1024 * 1024 }) // signatures
   const sse = new SseHub()
@@ -52,6 +57,7 @@ export function buildServer(
   registerStatsRoutes(app, db, cfgRef, now)
   registerBackupRoutes(app, db, cfgRef)
   registerSettingsRoutes(app, cfgRef, persist)
+  registerFlyerMailRoutes(app, db, cfgRef, mailer)
   registerVoucherRoutes(app, db, cfgRef)
   registerPickPathRoutes(app, pickPath)
   registerPathRoutes(app)

@@ -569,3 +569,49 @@ test('a later tandem master keeps the guest voucher number on the contract', asy
   expect(await pdfContains(pdfPath, 'Eva Berger')).toBe(true)
   await app.close()
 })
+
+// A camera flyer is only on a row that books video: the flyer's mail, payouts
+// and statistics all go by extra_booking, and would each leave such a row out.
+async function rowWithFlyer() {
+  const ctx = testServer()
+  const { app } = ctx
+  const flyer = (await app.inject({ method: 'POST', url: '/api/flyers', payload: { name: 'Anna' } })).json()
+  const id = (await app.inject({ method: 'POST', url: '/api/registrations', payload: validBody() })).json().id
+  const flyerOf = () =>
+    (ctx.db.prepare('SELECT camera_flyer_id FROM registrations WHERE id=?').get(id) as any).camera_flyer_id
+  return { ...ctx, flyer, id, flyerOf }
+}
+
+test('PATCH with a flyer and extra_booking none stores no flyer', async () => {
+  const { app, flyer, id, flyerOf } = await rowWithFlyer()
+  const res = await app.inject({
+    method: 'PATCH', url: `/api/registrations/${id}`,
+    payload: { extra_booking: 'none', camera_flyer_id: flyer.id },
+  })
+  expect(res.statusCode).toBe(200)
+  expect(flyerOf()).toBeNull()
+  await app.close()
+})
+
+test('lowering the booking below video clears the flyer', async () => {
+  const { app, flyer, id, flyerOf } = await rowWithFlyer()
+  await app.inject({
+    method: 'PATCH', url: `/api/registrations/${id}`,
+    payload: { extra_booking: 'video', camera_flyer_id: flyer.id },
+  })
+  expect(flyerOf()).toBe(flyer.id)
+  await app.inject({ method: 'PATCH', url: `/api/registrations/${id}`, payload: { extra_booking: 'none' } })
+  expect(flyerOf()).toBeNull()
+  await app.close()
+})
+
+test('a video booking keeps the flyer', async () => {
+  const { app, flyer, id, flyerOf } = await rowWithFlyer()
+  await app.inject({
+    method: 'PATCH', url: `/api/registrations/${id}`,
+    payload: { extra_booking: 'video_photo', camera_flyer_id: flyer.id },
+  })
+  await app.inject({ method: 'PATCH', url: `/api/registrations/${id}`, payload: { notes: 'x' } })
+  expect(flyerOf()).toBe(flyer.id)
+  await app.close()
+})

@@ -71,7 +71,13 @@ const escapeHtml = (s: string) => s
 const PLEASE = 'Bitte schick ihnen ihre Aufnahmen. Diese Daten sind nur dafür gedacht – bitte nicht weitergeben.'
 // Nobody reads the sending account's inbox, so a reply would go nowhere.
 const NO_REPLY = 'Diese E-Mail wurde automatisch verschickt. Bitte nicht darauf antworten – ' +
-  'das Postfach wird nicht gelesen. Fragen bitte direkt am Manifest.'
+  'das Postfach wird nicht gelesen.'
+
+// Mail clients drop <style> blocks and often cellpadding too, so each cell
+// carries its own spacing and rule. Without them the columns run together.
+const CELL = 'padding:8px 16px 8px 0;border-bottom:1px solid #ddd;text-align:left;vertical-align:top;' +
+  'white-space:nowrap'
+const HEAD_CELL = `${CELL};border-bottom:2px solid #999;font-weight:bold`
 
 export function buildFlyerMail(
   flyerName: string, guests: FlyerGuest[], date: string, senderName: string,
@@ -83,21 +89,27 @@ export function buildFlyerMail(
     `${x.firstName} ${x.lastName}`.trim(), x.email ?? NO_VALUE, x.phone ?? NO_VALUE, BOOKING_LABELS[x.booking],
   ]
 
+  // Plain text has no columns to line up in a proportional font, so each
+  // guest is a small block of labelled lines instead.
+  const textGuest = (x: FlyerGuest) => {
+    const [name, email, phone, booking] = cells(x)
+    return `${name}\n  E-Mail:   ${email}\n  Telefon:  ${phone}\n  Gebucht:  ${booking}\n`
+  }
   const text = [
     `Hallo ${firstName},`, '', intro, '',
-    ...guests.map(x => cells(x).join(' · ')),
-    '', PLEASE, '', NO_REPLY, '',
+    ...guests.map(textGuest),
+    PLEASE, '', NO_REPLY, '',
   ].join('\n')
 
-  const td = 'padding:4px 12px 4px 0;text-align:left;vertical-align:top'
-  const head = ['Name', 'E-Mail', 'Telefon', 'Gebucht'].map(h => `<th style="${td}">${h}</th>`).join('')
+  const head = ['Name', 'E-Mail', 'Telefon', 'Gebucht'].map(h => `<th style="${HEAD_CELL}">${h}</th>`).join('')
   const rows = guests
-    .map(x => `<tr>${cells(x).map(c => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`)
+    .map(x => `<tr>${cells(x).map(c => `<td style="${CELL}">${escapeHtml(c)}</td>`).join('')}</tr>`)
     .join('\n')
-  const html = `<!doctype html><html><body style="font-family:sans-serif;font-size:14px">
+  const html = `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222">
 <p>Hallo ${escapeHtml(firstName)},</p>
 <p>${escapeHtml(intro)}</p>
-<table cellpadding="4" style="border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>
+<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:8px 0 16px">
+<thead><tr>${head}</tr></thead><tbody>
 ${rows}
 </tbody></table>
 <p>${escapeHtml(PLEASE)}</p>

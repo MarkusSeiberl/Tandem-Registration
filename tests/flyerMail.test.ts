@@ -75,13 +75,25 @@ test('greets with the first word of the name and counts the guests', () => {
   expect(text).toContain('hier sind deine Tandemgäste vom 8.11.2026 (2):')
 })
 
-test('one guest per line with labels, and a dash for what is missing', () => {
-  const { text, html } = buildFlyerMail('Anna', [
+test('plain text lists each guest as its own block, with a dash for what is missing', () => {
+  const { text } = buildFlyerMail('Anna', [
     g(), g({ firstName: 'Eva', lastName: 'Leer', email: null, phone: null, booking: 'video' }),
   ], DAY, 'Club')
-  expect(text).toContain('Max Muster · max@example.at · +43 664 1234 · Video + Foto')
-  expect(text).toContain('Eva Leer · – · – · Video')
-  expect(html).toContain('<td>–</td>')
+  expect(text).toContain(
+    'Max Muster\n  E-Mail:   max@example.at\n  Telefon:  +43 664 1234\n  Gebucht:  Video + Foto\n')
+  expect(text).toContain('Eva Leer\n  E-Mail:   –\n  Telefon:  –\n  Gebucht:  Video\n')
+})
+
+// Mail clients drop <style> blocks and cellpadding, so every cell carries its
+// own spacing and rule; without them the columns run into each other.
+test('html is a real table with spacing and a rule on every cell', () => {
+  const { html } = buildFlyerMail('Anna', [
+    g(), g({ firstName: 'Eva', lastName: 'Leer', email: null, phone: null, booking: 'video' }),
+  ], DAY, 'Club')
+  expect(html.match(/<t[dh][ >]/g) ?? []).toHaveLength(12)
+  expect(html.match(/<t[dh] style="[^"]*padding:8px 16px[^"]*border-bottom:[^"]*"/g) ?? []).toHaveLength(12)
+  expect(html).toMatch(/<td style="[^"]*">–<\/td>/)
+  expect(html).toMatch(/<th style="[^"]*">Telefon<\/th>/)
 })
 
 test('escapes html', () => {
@@ -93,8 +105,9 @@ test('escapes html', () => {
 test('ends with the no-reply paragraph in text and html', () => {
   const { text, html } = buildFlyerMail('Anna', [g()], DAY, 'Club')
   const noReply = 'Diese E-Mail wurde automatisch verschickt. Bitte nicht darauf antworten – ' +
-    'das Postfach wird nicht gelesen. Fragen bitte direkt am Manifest.'
+    'das Postfach wird nicht gelesen.'
   expect(text.trim().endsWith(noReply)).toBe(true)
   expect(html).toContain(noReply)
+  expect(text + html).not.toContain('Fragen bitte')
   expect(text).toContain('Bitte schick ihnen ihre Aufnahmen. Diese Daten sind nur dafür gedacht – bitte nicht weitergeben.')
 })

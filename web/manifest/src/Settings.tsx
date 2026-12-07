@@ -3,6 +3,8 @@ import {
 } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { checkPaths, createBackup, getSettings, pickerAvailable, pickPath, putSettings } from './api'
+import type { MailSettings as MailState } from './api'
+import MailSettings from './MailSettings'
 import type { PathChecks, PathState, PickKind, Settings as SettingsType } from './api'
 import { renderRichText, toggleMarker } from './richText'
 import type { Marker } from './richText'
@@ -302,6 +304,9 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
   // Both texts stay mounted; only one is shown. Unmounting the other would throw
   // away an edit the operator made before switching, and Speichern commits both.
   const [textTab, setTextTab] = useState<'privacy' | 'contract'>('privacy')
+  // Saved by its own panel, never by Einstellungen speichern: the form below
+  // leaves `mail` out of every save.
+  const [mail, setMail] = useState<MailState | null>(null)
   const textIds = useId()
   const locationId = useId()
   const backupId = useId()
@@ -328,7 +333,10 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
     setLoading(true)
     setLoadError(null)
     getSettings()
-      .then(applySettings)
+      .then((cfg) => {
+        applySettings(cfg)
+        setMail(cfg.mail ?? null)
+      })
       .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : LOAD_FAILED))
       .finally(() => setLoading(false))
   }, [])
@@ -605,6 +613,8 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
               {backupMessage && !backupError && <p className="hint">{backupMessage}</p>}
             </div>
           </section>
+
+          {mail && <MailSettings mail={mail} onSaved={(cfg) => setMail(cfg.mail)} />}
         </div>
 
         {/*

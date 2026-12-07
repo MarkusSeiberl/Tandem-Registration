@@ -125,6 +125,16 @@ export interface Settings {
   voucherListPath: string
   prices: Prices
   payouts: Payouts
+  /** Read-only view of the mail account; the app password never comes back. */
+  mail: MailSettings
+}
+
+export interface MailSettings {
+  address: string
+  senderName: string
+  hasPassword: boolean
+  /** Only the manifest PC may change the mail account. */
+  editable: boolean
 }
 
 export interface ManifestPatch {
@@ -424,6 +434,68 @@ export async function saveDayClose(date: string, draft: DayCloseDraft): Promise<
   })
   if (!res.ok) throw new Error(await errorMessage(res, 'Kassensturz speichern fehlgeschlagen'))
   return asJson<DayCloseState>(res)
+}
+
+// --- camera flyer mail -------------------------------------------------------
+// Mirrors src/server/routes/settings.ts and src/server/routes/flyerMails.ts.
+
+export interface MailSettingsInput {
+  address: string
+  senderName: string
+  /** Left out (or empty) keeps the stored password. */
+  appPassword?: string
+  /** Together with an empty address switches mail off. */
+  clearPassword?: boolean
+}
+
+export async function saveMailSettings(mail: MailSettingsInput): Promise<Settings> {
+  const res = await fetch(apiUrl('/api/settings'), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mail }),
+  })
+  if (!res.ok) throw new Error(await errorMessage(res, 'E-Mail-Einstellungen speichern fehlgeschlagen'))
+  return asJson<Settings>(res)
+}
+
+/** Sends a test mail to the account itself; typed values win over stored ones. */
+export async function sendTestMail(values: { address?: string; appPassword?: string } = {}): Promise<void> {
+  const res = await fetch(apiUrl('/api/mail/test'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(values),
+  })
+  if (!res.ok) throw new Error(await errorMessage(res, 'Testmail fehlgeschlagen'))
+}
+
+export interface FlyerMailState {
+  id: number
+  name: string
+  email: string | null
+  guests: { name: string }[]
+  /** When the last successful mail went out; null when none did. */
+  sentAt: string | null
+  /** Guests in that successful mail. */
+  sentGuestCount: number | null
+  /** Why the last attempt failed; null when it did not. */
+  error: string | null
+}
+
+export interface FlyerMailsOfDay {
+  configured: boolean
+  flyers: FlyerMailState[]
+}
+
+export async function flyerMails(date: string): Promise<FlyerMailsOfDay> {
+  const res = await fetch(apiUrl(`/api/flyer-mails/${encodeURIComponent(date)}`))
+  if (!res.ok) throw new Error(await errorMessage(res, 'Kameraflieger konnten nicht geladen werden'))
+  return asJson<FlyerMailsOfDay>(res)
+}
+
+export async function sendFlyerMail(date: string, flyerId: number): Promise<{ sentAt: string }> {
+  const res = await fetch(apiUrl(`/api/flyer-mails/${encodeURIComponent(date)}/${flyerId}`), { method: 'POST' })
+  if (!res.ok) throw new Error(await errorMessage(res, 'Senden fehlgeschlagen'))
+  return asJson<{ sentAt: string }>(res)
 }
 
 // Copies today's settings onto one day and re-prices its registrations, apart

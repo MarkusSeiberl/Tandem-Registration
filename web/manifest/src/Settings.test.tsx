@@ -25,6 +25,7 @@ const CONFIG: SettingsType = {
   payouts: {
     tandem_master: 45, video: 60, video_photo: 80, weight_over_90: 15, weight_over_100: 25,
   },
+  mail: { address: 'club@gmail.com', senderName: 'HFSC Skydive Freistadt', hasPassword: true, editable: true },
 }
 
 describe('Settings', () => {
@@ -52,6 +53,13 @@ describe('Settings', () => {
       contractText: 'Beförderungsvertrag …', privacyText: 'Datenschutzinformation …',
       voucherListPath: '',
     })
+  })
+
+  it('shows the mail account in its own panel', async () => {
+    render(<Settings />)
+    const panel = await screen.findByRole('region', { name: 'E-Mail-Versand' })
+    expect(within(panel).getByLabelText('Gmail-Adresse')).toHaveValue('club@gmail.com')
+    expect(within(panel).getByText('gespeichert ••••')).toBeInTheDocument()
   })
 
   it('edits the texts the guest is shown before signing', async () => {

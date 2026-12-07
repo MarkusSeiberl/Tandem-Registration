@@ -928,6 +928,25 @@ col.col-action { width: 140px; }
   outline-offset: 1px;
 }
 
+/* E-Mail-Versand on Einstellungen: a stored app password is never shown, so
+   its row holds a word and the Ändern button where the input would be. */
+.mail-password-stored {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.mail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field input:disabled {
+  opacity: 0.6;
+}
+
 .field input[aria-invalid='true'] {
   border-color: var(--error-text);
 }

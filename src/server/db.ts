@@ -63,6 +63,18 @@ export function openDb(path: string, nativeBinding?: string): Database.Database 
       note TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL
     );
+    -- The last attempt to mail a camera flyer their guests of a day. A failure
+    -- after a success keeps sent_at and guest_count, so a day closed again
+    -- still knows the flyer already has a mail.
+    CREATE TABLE IF NOT EXISTS flyer_mails (
+      jump_date TEXT NOT NULL,
+      flyer_id INTEGER NOT NULL,
+      sent_at TEXT,
+      guest_count INTEGER NOT NULL,
+      error TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (jump_date, flyer_id)
+    );
     CREATE TABLE IF NOT EXISTS day_tables (
       jump_date TEXT PRIMARY KEY,
       prices TEXT NOT NULL,

@@ -263,6 +263,13 @@ export function registerRegistrationRoutes(
     const current = db.prepare('SELECT * FROM registrations WHERE id=?').get(id) as any
     if (!current) return reply.code(404).send()
 
+    // A camera flyer only goes with a video booking: the flyer's mail, payouts
+    // and statistics all go by extra_booking and would leave such a row out.
+    // Cleared rather than refused, like the manifest's own save does.
+    const booking = 'extra_booking' in body ? body.extra_booking : current.extra_booking
+    const flyerSet = 'camera_flyer_id' in body ? body.camera_flyer_id != null : current.camera_flyer_id != null
+    if (booking !== 'video' && booking !== 'video_photo' && flyerSet) body.camera_flyer_id = null
+
     // Collecting a row that is already collected keeps the original time — the
     // stamp records when the money arrived, not when someone last tapped.
     if (paid === true && !current.paid_at) body.paid_at = new Date().toISOString()

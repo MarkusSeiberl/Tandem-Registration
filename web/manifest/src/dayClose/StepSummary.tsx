@@ -12,6 +12,8 @@ export interface StepSummaryProps {
   /** The last run's failure, shown above the summary; null when there is none. */
   error: string | null
   onGoToTandems: () => void
+  /** Names of the flyers who will be mailed after the export. */
+  mailTo: string[]
 }
 
 function TillLine({ counted, expected }: { counted: number | null; expected: number }) {
@@ -31,7 +33,7 @@ function TillLine({ counted, expected }: { counted: number | null; expected: num
 }
 
 export default function StepSummary({
-  rows, manager, counted, expected, note, error, onGoToTandems,
+  rows, manager, counted, expected, note, error, onGoToTandems, mailTo,
 }: StepSummaryProps) {
   const open = openCount(rows)
   const noMethod = groupTandems(rows).noMethod.length
@@ -47,6 +49,7 @@ export default function StepSummary({
     ['Karte', <TillLine key="card" counted={counted.card} expected={expected.card} />],
   ]
   if (note.trim() !== '') lines.push(['Begründung', note.trim()])
+  lines.push(['E-Mails', mailTo.length > 0 ? `an ${mailTo.join(', ')}` : 'keine'])
 
   const leftovers: string[] = []
   if (open > 0) {

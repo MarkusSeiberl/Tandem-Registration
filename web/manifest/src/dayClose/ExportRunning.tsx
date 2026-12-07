@@ -4,6 +4,13 @@ import CheckIcon from '../CheckIcon'
 export interface ExportRunningProps {
   /** The last progress frame of this run; null until the first one arrives. */
   progress: ExportProgress | null
+  /**
+   * Set once the sheet is written and flyer mails are going out; left out
+   * when nobody is to be mailed, and the phase is not shown at all.
+   */
+  mails?: { done: number; total: number } | null
+  /** Whether a mail phase follows the sheet, so it can be shown as pending. */
+  mailsPlanned?: boolean
 }
 
 type PhaseState = 'done' | 'active' | 'pending'
@@ -23,12 +30,13 @@ function Phase({ state, label, detail, bar }: {
   )
 }
 
-export default function ExportRunning({ progress }: ExportRunningProps) {
+export default function ExportRunning({ progress, mails = null, mailsPlanned = false }: ExportRunningProps) {
   // Before the first frame the server is already in the voucher sweep (the
   // count was saved before the request went out), so that is what spins.
-  const vouchers: PhaseState = progress?.phase === 'sheet' ? 'done' : 'active'
-  const sheet: PhaseState = progress?.phase === 'sheet' ? 'active' : 'pending'
-  const counts = progress?.phase === 'vouchers' && progress.total > 0 ? progress : null
+  const sending = mails !== null
+  const vouchers: PhaseState = sending || progress?.phase === 'sheet' ? 'done' : 'active'
+  const sheet: PhaseState = sending ? 'done' : progress?.phase === 'sheet' ? 'active' : 'pending'
+  const counts = !sending && progress?.phase === 'vouchers' && progress.total > 0 ? progress : null
   return (
     <>
       <h3>Tagesabschluss läuft</h3>
@@ -42,6 +50,14 @@ export default function ExportRunning({ progress }: ExportRunningProps) {
           bar={counts ? counts.done / counts.total : undefined}
         />
         <Phase state={sheet} label="Excel-Blatt" />
+        {(sending || mailsPlanned) && (
+          <Phase
+            state={sending ? 'active' : 'pending'}
+            label="E-Mails an Kameraflieger"
+            detail={mails ? `${mails.done} von ${mails.total}` : undefined}
+            bar={mails && mails.total > 0 ? mails.done / mails.total : undefined}
+          />
+        )}
       </ol>
       <p className="dc-wait">Bitte warten, nicht schließen. Das dauert ein paar Sekunden.</p>
     </>

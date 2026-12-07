@@ -340,6 +340,21 @@ describe('Detail', () => {
     expect(await screen.findByLabelText(/Kameraflieger/)).toBeEnabled()
   })
 
+  it('drops the Kameraflieger when a video voucher guest is lowered to nur Sprung', async () => {
+    const user = userEvent.setup()
+    renderDetail(makeRegistration({
+      payment_method: 'voucher', voucher_service: 'jump_video', extra_booking: 'video',
+      camera_flyer_id: 7,
+    }))
+    await screen.findByText('Zu kassieren')
+    expect(await screen.findByLabelText(/Kameraflieger/)).toBeEnabled()
+
+    await user.selectOptions(screen.getByLabelText(/Gebuchte Leistung/), 'none')
+    expect(screen.getByLabelText(/Kameraflieger/)).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ camera_flyer_id: null })
+  })
+
   it('locks the Kameraflieger, saying why, when no video is involved at all', async () => {
     renderDetail()
     await screen.findByText('Zu kassieren')

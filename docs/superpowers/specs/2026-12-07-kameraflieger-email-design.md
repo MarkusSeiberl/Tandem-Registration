@@ -152,15 +152,24 @@ their row (or none).
   bitte nicht weitergeben.
 
   Diese E-Mail wurde automatisch verschickt. Bitte nicht darauf antworten –
-  das Postfach wird nicht gelesen. Fragen bitte direkt am Manifest.
+  das Postfach wird nicht gelesen.
   ```
 
 - Greeting uses the flyer's first word of `name`.
 - Missing email or phone → `–`. The guest stays in the list.
 - Gebucht: `Video` / `Video + Foto`.
-- `html` is a simple table with inline styles; `text` is the plain-text
-  version with one guest per line (`Max Muster · max@example.at · +43 664 1234 · Video + Foto`).
-  All guest values are HTML-escaped in `html`.
+- `html` is a real table: every `th`/`td` carries its own inline padding
+  (`8px 16px 8px 0`) and bottom rule, because mail clients drop `<style>` and
+  often `cellpadding`. The header row has a heavier rule and bold text.
+  All guest values are HTML-escaped.
+- `text` is the plain-text version with one block per guest, since columns
+  cannot line up in a proportional font:
+  ```
+  Max Muster
+    E-Mail:   max@example.at
+    Telefon:  +43 664 1234
+    Gebucht:  Video + Foto
+  ```
 - From: `"<senderName>" <address>`; To: the flyer's email. No Reply-To: the
   account's inbox is not read, which the mail says in its last paragraph.
 

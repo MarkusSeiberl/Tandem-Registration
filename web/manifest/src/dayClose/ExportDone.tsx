@@ -10,9 +10,11 @@ export interface ExportDoneProps {
   diffs: { cash: number | null; card: number | null }
   note: string
   openLeft: number
+  /** Shown under the summary: the flyer mails, when any went out. */
+  children?: ReactNode
 }
 
-export default function ExportDone({ date, result, diffs, note, openLeft }: ExportDoneProps) {
+export default function ExportDone({ date, result, diffs, note, openLeft, children }: ExportDoneProps) {
   const voucherParts = [`${result.redemptionsWritten} eingetragen`]
   if (result.redemptionsPending > 0) voucherParts.push(`${result.redemptionsPending} noch offen`)
   if (result.redemptionsInvalid > 0) voucherParts.push(`${result.redemptionsInvalid} ungültig, nicht eingetragen`)
@@ -64,6 +66,7 @@ export default function ExportDone({ date, result, diffs, note, openLeft }: Expo
           </div>
         ))}
       </dl>
+      {children}
     </div>
   )
 }

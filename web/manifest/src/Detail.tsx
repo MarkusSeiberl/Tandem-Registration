@@ -193,12 +193,11 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     : registration.voucher_redeemed_at
       ? 'Einlösung vermerkt, aber noch nicht in die Gutscheinliste geschrieben.'
       : null
-  // Kameraflieger is needed whenever video is filmed — that includes a guest
-  // whose voucher already covers the video, who books nothing on top.
-  const voucherCoversVideo = showVoucherNumber &&
-    (voucherService === 'jump_video' || voucherService === 'jump_video_photo')
-  const showCameraFlyer =
-    extraBooking === 'video' || extraBooking === 'video_photo' || voucherCoversVideo
+  // Kameraflieger only with video booked. A video voucher is covered by this:
+  // choosing it raises the booking to match. Lowering the booking below video
+  // afterwards drops the flyer, because the flyer's mail, payouts and
+  // statistics all go by the booking and would leave the row out.
+  const showCameraFlyer = extraBooking === 'video' || extraBooking === 'video_photo'
   // Booked video with nobody to film it is a flyer missing on the load. Said,
   // not enforced: the flyer is often settled at the plane, after the row.
   const cameraFlyerMissing = showCameraFlyer && cameraFlyerId === ''

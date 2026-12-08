@@ -449,7 +449,14 @@ export function registerRegistrationRoutes(
     // The generated contract PDF is deliberately left on disk: it is a signed
     // legal document, and removing the row must not destroy the club's record.
     // The guest photo is not part of that record, so it goes with the row.
-    if (photosDir && photo?.photo_filename) await deletePhotoFile(photosDir, photo.photo_filename)
+    if (photosDir && photo?.photo_filename) {
+      try {
+        await deletePhotoFile(photosDir, photo.photo_filename)
+      } catch (err) {
+        // The row is already gone; the start-up sweep removes the orphan.
+        req.log.warn({ err, filename: photo.photo_filename }, 'Could not delete the guest photo')
+      }
+    }
 
     sse.broadcast('changed', { id })
     return reply.code(204).send()

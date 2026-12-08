@@ -3,11 +3,15 @@ import path from 'path'
 import type Database from 'better-sqlite3'
 import { safeNamePart } from './routes/registrations'
 
-/** The id keeps two guests with the same name and day apart. */
+/**
+ * The id keeps two guests with the same name and day apart. The version (the
+ * upload time) makes every upload a new name, so a browser never reuses an
+ * image it already decoded for the previous photo's URL.
+ */
 export function photoFileName(row: {
   id: number; jump_date: string; first_name: string; last_name: string
-}): string {
-  return `${row.jump_date} ${safeNamePart(row.first_name)} ${safeNamePart(row.last_name)} (${row.id}).jpg`
+}, version: number): string {
+  return `${row.jump_date} ${safeNamePart(row.first_name)} ${safeNamePart(row.last_name)} (${row.id}) ${version}.jpg`
 }
 
 /** Only the JPEG signature: the routes store the bytes, they never decode them. */

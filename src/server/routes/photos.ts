@@ -31,7 +31,7 @@ export function registerPhotoRoutes(
     const body = req.body
     if (!Buffer.isBuffer(body) || !isJpeg(body)) return reply.code(400).send({ error: 'Kein JPEG' })
 
-    const filename = photoFileName(row)
+    const filename = photoFileName(row, Date.now())
     await fs.mkdir(photosDir, { recursive: true })
     const finalPath = path.join(photosDir, filename)
     // Written beside the target and renamed over it, so a reader never sees half a photo.
@@ -39,7 +39,11 @@ export function registerPhotoRoutes(
     await fs.rename(`${finalPath}.tmp`, finalPath)
     db.prepare('UPDATE registrations SET photo_filename=? WHERE id=?').run(filename, row.id)
     if (row.photo_filename && row.photo_filename !== filename) {
-      await deletePhotoFile(photosDir, row.photo_filename)
+      try {
+        await deletePhotoFile(photosDir, row.photo_filename)
+      } catch (err) {
+        req.log.warn({ err, filename: row.photo_filename }, 'Could not delete the previous photo')
+      }
     }
 
     sse.broadcast('changed', { id: row.id })
@@ -63,7 +67,14 @@ export function registerPhotoRoutes(
     const row = findRow((req.params as any).id)
     if (!row) return reply.code(404).send()
     db.prepare('UPDATE registrations SET photo_filename=NULL WHERE id=?').run(row.id)
-    if (row.photo_filename) await deletePhotoFile(photosDir, row.photo_filename)
+    if (row.photo_filename) {
+      try {
+        await deletePhotoFile(photosDir, row.photo_filename)
+      } catch (err) {
+        // The column is already cleared; the start-up sweep removes the orphan.
+        req.log.warn({ err, filename: row.photo_filename }, 'Could not delete the photo')
+      }
+    }
     sse.broadcast('changed', { id: row.id })
     return reply.code(204).send()
   })
@@ -73,10 +84,10 @@ export function registerPhotoRoutes(
   app.get('/api/photo-guests', async (req) => {
     const date = (req.query as any).date || today()
     const rows = db.prepare(
-      `SELECT id, first_name, last_name, photo_filename IS NOT NULL AS has_photo
+      `SELECT id, first_name, last_name, photo_filename IS NOT NULL AS has_photo, photo_filename AS photo_version
        FROM registrations WHERE jump_date=?
        ORDER BY has_photo, id`,
-    ).all(date) as { id: number; first_name: string; last_name: string; has_photo: number }[]
+    ).all(date) as { id: number; first_name: string; last_name: string; has_photo: number; photo_version: string | null }[]
     return rows.map((r) => ({ ...r, has_photo: r.has_photo === 1 }))
   })
 }

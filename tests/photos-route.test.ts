@@ -1,4 +1,4 @@
-import { test, expect } from 'vitest'
+import { test, expect, vi } from 'vitest'
 import fs from 'fs'
 import { testServer } from './helpers/testServer'
 import { today } from '../src/server/day'
@@ -65,7 +65,9 @@ test('stores an uploaded photo and serves it back', async () => {
   expect(get.headers['content-type']).toBe('image/jpeg')
   expect(get.headers['cache-control']).toBe('no-store')
   expect(Buffer.compare(get.rawPayload, JPEG)).toBe(0)
-  expect(fs.readdirSync(photosDir)).toEqual([`${today()} Anna Muster (${id}).jpg`])
+  const [stored] = fs.readdirSync(photosDir)
+  expect(stored).toMatch(/^\d{4}-\d{2}-\d{2} Anna Muster \(\d+\) \d+\.jpg$/)
+  expect(stored.startsWith(`${today()} Anna Muster (${id}) `)).toBe(true)
   await app.close()
 })
 
@@ -79,6 +81,26 @@ test('a retake replaces the photo and leaves one file', async () => {
   const get = await getPhoto(app, id)
   expect(Buffer.compare(get.rawPayload, JPEG_2)).toBe(0)
   expect(fs.readdirSync(photosDir)).toHaveLength(1)
+  await app.close()
+})
+
+test('a retake gets a new file name and the column follows it', async () => {
+  const { app, db, photosDir } = testServer()
+  const id = await register(app)
+  const now = vi.spyOn(Date, 'now')
+  try {
+    now.mockReturnValue(1000)
+    expect((await putPhoto(app, id, JPEG)).statusCode).toBe(204)
+    now.mockReturnValue(2000)
+    expect((await putPhoto(app, id, JPEG_2)).statusCode).toBe(204)
+  } finally {
+    now.mockRestore()
+  }
+
+  const files = fs.readdirSync(photosDir)
+  expect(files).toEqual([`${today()} Anna Muster (${id}) 2000.jpg`])
+  const row = db.prepare('SELECT photo_filename FROM registrations WHERE id=?').get(id) as any
+  expect(row.photo_filename).toBe(files[0])
   await app.close()
 })
 
@@ -134,6 +156,59 @@ test('DELETE removes file and column', async () => {
   await app.close()
 })
 
+test('DELETE photo still answers 204 when the file cannot be deleted', async () => {
+  const { app, db, photosDir } = testServer()
+  const id = await register(app)
+  await putPhoto(app, id, JPEG)
+  const name = fs.readdirSync(photosDir)[0]
+  // A directory under the photo's name makes unlink fail with a non-ENOENT error.
+  fs.rmSync(`${photosDir}/${name}`)
+  fs.mkdirSync(`${photosDir}/${name}`)
+
+  const del = await app.inject({ method: 'DELETE', url: `/api/registrations/${id}/photo` })
+
+  expect(del.statusCode).toBe(204)
+  const row = db.prepare('SELECT photo_filename FROM registrations WHERE id=?').get(id) as any
+  expect(row.photo_filename).toBeNull()
+  await app.close()
+})
+
+test('DELETE registration still answers 204 when the photo cannot be deleted', async () => {
+  const { app, db, photosDir } = testServer()
+  const id = await register(app)
+  await putPhoto(app, id, JPEG)
+  const name = fs.readdirSync(photosDir)[0]
+  fs.rmSync(`${photosDir}/${name}`)
+  fs.mkdirSync(`${photosDir}/${name}`)
+
+  const del = await app.inject({ method: 'DELETE', url: `/api/registrations/${id}` })
+
+  expect(del.statusCode).toBe(204)
+  expect(db.prepare('SELECT id FROM registrations WHERE id=?').get(id)).toBeUndefined()
+  await app.close()
+})
+
+test('a retake still answers 204 when the previous file cannot be deleted', async () => {
+  const { app, db, photosDir } = testServer()
+  const id = await register(app)
+  const now = vi.spyOn(Date, 'now')
+  try {
+    now.mockReturnValue(1000)
+    await putPhoto(app, id, JPEG)
+    const old = fs.readdirSync(photosDir)[0]
+    fs.rmSync(`${photosDir}/${old}`)
+    fs.mkdirSync(`${photosDir}/${old}`)
+    now.mockReturnValue(2000)
+
+    expect((await putPhoto(app, id, JPEG_2)).statusCode).toBe(204)
+  } finally {
+    now.mockRestore()
+  }
+  const row = db.prepare('SELECT photo_filename FROM registrations WHERE id=?').get(id) as any
+  expect(row.photo_filename).toContain('2000.jpg')
+  await app.close()
+})
+
 test('deleting the registration deletes its photo', async () => {
   const { app, photosDir } = testServer()
   const id = await register(app)
@@ -169,19 +244,20 @@ test('a photo upload tells the manifest through SSE', async () => {
 })
 
 test('photo-guests lists today with the missing photos first', async () => {
-  const { app } = testServer()
+  const { app, db } = testServer()
   const a = await register(app, 'Anna', 'Muster')
   const b = await register(app, 'Bert', 'Beispiel')
   const c = await register(app, 'Cora', 'Clever')
   await putPhoto(app, a, JPEG)
+  const aVersion = (db.prepare('SELECT photo_filename FROM registrations WHERE id=?').get(a) as any).photo_filename
 
   const res = await app.inject({ method: 'GET', url: '/api/photo-guests' })
 
   expect(res.statusCode).toBe(200)
   expect(res.json()).toEqual([
-    { id: b, first_name: 'Bert', last_name: 'Beispiel', has_photo: false },
-    { id: c, first_name: 'Cora', last_name: 'Clever', has_photo: false },
-    { id: a, first_name: 'Anna', last_name: 'Muster', has_photo: true },
+    { id: b, first_name: 'Bert', last_name: 'Beispiel', has_photo: false, photo_version: null },
+    { id: c, first_name: 'Cora', last_name: 'Clever', has_photo: false, photo_version: null },
+    { id: a, first_name: 'Anna', last_name: 'Muster', has_photo: true, photo_version: aVersion },
   ])
 
   const other = await app.inject({ method: 'GET', url: '/api/photo-guests?date=2000-01-01' })

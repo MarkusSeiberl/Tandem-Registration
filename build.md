@@ -13,7 +13,7 @@ module" below). So the deployment is **exactly 2 files**:
 
 ```
 C:\Tandem\
-├── tandem.exe                  (server + embedded guest & manifest web apps)
+├── tandem.exe                  (server + embedded guest, manifest & foto web apps)
 ├── better_sqlite3.node         (native SQLite binary — MUST sit beside the exe)
 ├── config.json                 (created on first run / via Settings UI)
 └── tandem.db                   (created on first run, WAL mode)
@@ -63,23 +63,23 @@ const isPackaged = typeof (process as unknown as { pkg?: unknown }).pkg !== 'und
 
 Verified on Linux (dev mode only — see "What's verified" below): booting
 with `tsx src/server/main.ts` from the project root resolves `installDir`
-to the project root, and `/guest` and `/manifest` are served correctly from
-`web/guest/dist` and `web/manifest/dist`.
+to the project root, and `/guest`, `/manifest` and `/foto` are served correctly from
+`web/guest/dist`, `web/manifest/dist` and `web/foto/dist`.
 
 ## Build pipeline
 
 Three npm scripts, chained by `build:all`:
 
 ```jsonc
-"build:web":    "npm --prefix web/guest run build && npm --prefix web/manifest run build",
+"build:web":    "npm --prefix web/guest run build && npm --prefix web/manifest run build && npm --prefix web/foto run build",
 "build:server": "esbuild src/server/main.ts --bundle --platform=node --format=cjs --target=node22 --external:better-sqlite3 --outfile=dist/server.cjs",
 "build:exe":    "node scripts/check-native-binary.mjs && node scripts/build-exe.mjs && node scripts/patch-subsystem.mjs && node scripts/patch-version-info.mjs && node scripts/copy-native-binary.mjs",
 "build:all":    "npm run build:web && npm run build:server && npm run build:exe"
 ```
 
-- `build:web` — builds both Vite frontends (`tsc -b && vite build` in each
-  of `web/guest` and `web/manifest`), producing `web/guest/dist` and
-  `web/manifest/dist`.
+- `build:web` — builds the three Vite frontends (`tsc -b && vite build` in each
+  of `web/guest`, `web/manifest` and `web/foto`), producing `web/guest/dist`,
+  `web/manifest/dist` and `web/foto/dist`.
 - `build:server` — bundles `src/server/main.ts` and everything it imports
   (fastify, exceljs, bonjour-service, our own route/db/config code) into a
   single CommonJS file `dist/server.cjs`. `better-sqlite3` is kept
@@ -303,6 +303,7 @@ bundled `dist/server.cjs`):
   "assets": [
     "web/guest/dist/**/*",     // guest kiosk app, embedded into the exe
     "web/manifest/dist/**/*",  // manifest/staff app, embedded into the exe
+    "web/foto/dist/**/*",      // photo app for the club phone, embedded into the exe
     "assets/**/*"              // contract and Urkunde templates + the fonts they are drawn with
   ],
   "outputPath": "dist"

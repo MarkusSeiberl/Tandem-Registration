@@ -2,6 +2,7 @@
   "assets": [
     "web/guest/dist/**/*",
     "web/manifest/dist/**/*",
+    "web/foto/dist/**/*",
     "assets/**/*"
   ],
   "outputPath": "dist"

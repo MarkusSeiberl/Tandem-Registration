@@ -409,7 +409,7 @@ function afterListen() {
     console.log('    (keine Netzwerk-Adresse gefunden — mit WLAN/LAN verbinden)')
   } else {
     for (const ip of ips) {
-      console.log(`    http://${ip}${p}/guest   bzw.   http://${ip}${p}/manifest`)
+      console.log(`    http://${ip}${p}/guest   bzw.   http://${ip}${p}/manifest   bzw.   http://${ip}${p}/foto`)
     }
   }
   console.log(`    (falls unterstützt auch: http://tandem.local${p}/guest)`)

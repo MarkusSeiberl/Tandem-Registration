@@ -40,11 +40,14 @@ export function testServer(
     },
   }
   const db = openDb(':memory:')
+  const photosDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tandem-fotos-test-'))
   return {
     app: buildServer(db, cfgRef, templateBytes, urkundeBytes, undefined, notify, pickPath, shutdown, update, now,
       // Never the real one: a test must not send mail by accident.
-      mailer ?? (() => ({ send: async () => { throw new Error('no mailer in this test') } }))),
+      mailer ?? (() => ({ send: async () => { throw new Error('no mailer in this test') } })),
+      photosDir),
     cfgRef,
     db,
+    photosDir,
   }
 }

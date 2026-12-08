@@ -130,6 +130,8 @@ function migrate(db: Database.Database): void {
     // The operator honours a voucher the club's list rejects. 0 on a migrated
     // row: nobody has made that call for it yet.
     ['voucher_accepted', 'INTEGER DEFAULT 0'],
+    // File name of the guest's photo in the photos folder. NULL = no photo.
+    ['photo_filename', 'TEXT'],
   ]
   for (const [name, type] of added) {
     if (!existing.has(name)) db.exec(`ALTER TABLE registrations ADD COLUMN ${name} ${type}`)

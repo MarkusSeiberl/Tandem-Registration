@@ -143,7 +143,8 @@ const updateControls: UpdateControls | undefined = isPackaged
 // shutdown as Strg+C, so Bonjour is unpublished and the database closes cleanly
 // instead of the operator killing the console window.
 const app = buildServer(db, cfgRef, contractTemplate, urkundeTemplate, (c) => saveConfig(dir, c), notify, pickPath,
-  () => { void shutdown('Beenden über das Manifest') }, updateControls)
+  () => { void shutdown('Beenden über das Manifest') }, updateControls, undefined, undefined,
+  path.join(dir, 'fotos'))
 
 app.get('/api/contract', async () => ({ text: cfgRef.current.contractText }))
 

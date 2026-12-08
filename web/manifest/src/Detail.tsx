@@ -18,6 +18,7 @@ import {
 import { formatDate, voucherAmountText, voucherServiceText, voucherStatusText } from './voucher'
 import { today } from './date'
 import { useEvents } from './useEvents'
+import PersonSilhouette from './PersonSilhouette'
 import CollectDialog from './CollectDialog'
 import TrashIcon from './TrashIcon'
 
@@ -459,76 +460,79 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
         facts read as one load-sheet line across the top instead of as a column
         of their own. Weight is set apart because it is the one guest fact that
         costs money: it sets the Gewichtszuschlag further down the screen.
+        The photo stands beside them, as tall as the facts, so staff see what
+        the Urkunde will show before printing.
       */}
       <section className="guest-strip" aria-label="Gastdaten">
-        <h2 className="guest-name">
-          {registration.first_name} {registration.last_name}
-        </h2>
-
-        <dl className="guest-facts">
-          <div className="fact">
-            <dt>Geschlecht</dt>
-            <dd>{genderLabel(registration.gender)}</dd>
-          </div>
-          <div className="fact">
-            <dt>Alter</dt>
-            <dd className="numeral">{registration.age}</dd>
-          </div>
-          <div className="fact">
-            <dt>Größe</dt>
-            <dd className="numeral">
-              {registration.height_cm != null ? `${registration.height_cm} cm` : ''}
-            </dd>
-          </div>
-          <div className="fact fact-weight">
-            <dt>Gewicht</dt>
-            <dd className="numeral">{registration.weight_kg} kg</dd>
-          </div>
-          <div className="fact">
-            <dt>Sprungdatum</dt>
-            <dd className="numeral">{formatDate(registration.jump_date)}</dd>
-          </div>
-        </dl>
-
-        <dl className="guest-contact">
-          <div className="fact">
-            <dt>Adresse</dt>
-            <dd>
-              {registration.street}, {registration.postal_code} {registration.city}
-            </dd>
-          </div>
-          <div className="fact">
-            <dt>E-Mail</dt>
-            <dd>{registration.email}</dd>
-          </div>
-          <div className="fact">
-            <dt>Telefon</dt>
-            <dd>{registration.phone}</dd>
-          </div>
-        </dl>
-
-        {/* What the Urkunde will show, so staff see it before printing. */}
         <div className="guest-photo">
-          <span className="guest-photo-label">Foto</span>
-          {hasPhoto ? (
-            <>
+          <div className="guest-photo-frame">
+            {hasPhoto ? (
               <img
-                className="guest-photo-thumb"
                 src={photoUrl(registration.id, photoFilename)}
                 alt={`Foto von ${registration.first_name} ${registration.last_name}`}
               />
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={handleRemovePhoto}
-                disabled={removingPhoto}
-              >
-                {removingPhoto ? 'Wird entfernt…' : 'Foto entfernen'}
-              </button>
-            </>
-          ) : (
-            <span className="guest-photo-none">Kein Foto</span>
+            ) : (
+              <PersonSilhouette gender={registration.gender} />
+            )}
+          </div>
+          {hasPhoto && (
+            <button
+              type="button"
+              className="btn secondary small"
+              onClick={handleRemovePhoto}
+              disabled={removingPhoto}
+            >
+              {removingPhoto ? 'Wird entfernt…' : 'Foto entfernen'}
+            </button>
           )}
+        </div>
+
+        <div className="guest-details">
+          <h2 className="guest-name">
+            {registration.first_name} {registration.last_name}
+          </h2>
+
+          <dl className="guest-facts">
+            <div className="fact">
+              <dt>Geschlecht</dt>
+              <dd>{genderLabel(registration.gender)}</dd>
+            </div>
+            <div className="fact">
+              <dt>Alter</dt>
+              <dd className="numeral">{registration.age}</dd>
+            </div>
+            <div className="fact">
+              <dt>Größe</dt>
+              <dd className="numeral">
+                {registration.height_cm != null ? `${registration.height_cm} cm` : ''}
+              </dd>
+            </div>
+            <div className="fact fact-weight">
+              <dt>Gewicht</dt>
+              <dd className="numeral">{registration.weight_kg} kg</dd>
+            </div>
+            <div className="fact">
+              <dt>Sprungdatum</dt>
+              <dd className="numeral">{formatDate(registration.jump_date)}</dd>
+            </div>
+          </dl>
+
+          <dl className="guest-contact">
+            <div className="fact">
+              <dt>Adresse</dt>
+              <dd>
+                {registration.street}, {registration.postal_code} {registration.city}
+              </dd>
+            </div>
+            <div className="fact">
+              <dt>E-Mail</dt>
+              <dd>{registration.email}</dd>
+            </div>
+            <div className="fact">
+              <dt>Telefon</dt>
+              <dd>{registration.phone}</dd>
+            </div>
+          </dl>
         </div>
       </section>
 

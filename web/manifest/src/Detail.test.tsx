@@ -503,12 +503,24 @@ describe('Detail', () => {
     confirm.mockRestore()
   })
 
-  it('says Kein Foto when the guest has none', async () => {
+  it('shows a placeholder person when the guest has no photo', async () => {
     renderDetail()
     await screen.findByText('Zu kassieren')
 
-    expect(screen.getByText('Kein Foto')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Kein Foto' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Foto entfernen' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['male', 'male'],
+    ['female', 'female'],
+    ['diverse', 'diverse'],
+    [null, 'diverse'],
+  ] as const)('a guest of gender %s gets the %s placeholder', async (gender, silhouette) => {
+    renderDetail(makeRegistration({ gender }))
+    await screen.findByText('Zu kassieren')
+
+    expect(screen.getByRole('img', { name: 'Kein Foto' })).toHaveAttribute('data-silhouette', silhouette)
   })
 
   it('shows the photo when there is one', async () => {
@@ -517,7 +529,7 @@ describe('Detail', () => {
 
     const img = screen.getByRole('img', { name: 'Foto von Anna Muster' })
     expect(img.getAttribute('src')).toBe('/api/registrations/1/photo.jpg?v=p1.jpg')
-    expect(screen.queryByText('Kein Foto')).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Kein Foto' })).not.toBeInTheDocument()
   })
 
   it('follows a row whose photo changed', async () => {
@@ -558,7 +570,7 @@ describe('Detail', () => {
 
     act(() => fireChangedEvent())
 
-    expect(await screen.findByText('Kein Foto')).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Kein Foto' })).toBeInTheDocument()
   })
 
   it('removes the photo after confirmation', async () => {
@@ -572,7 +584,7 @@ describe('Detail', () => {
 
     expect(confirm).toHaveBeenCalledWith('Foto von Anna Muster entfernen?')
     expect(api.removePhoto).toHaveBeenCalledWith(1)
-    expect(await screen.findByText('Kein Foto')).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Kein Foto' })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: 'Foto von Anna Muster' })).not.toBeInTheDocument()
     confirm.mockRestore()
   })

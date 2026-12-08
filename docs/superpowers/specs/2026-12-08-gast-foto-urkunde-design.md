@@ -130,6 +130,12 @@ TM Hans Gruber
   the button stays available to retry. Nothing is lost silently.
 - "Neu aufnehmen" opens the camera again.
 - Saving a photo for a guest who already has one replaces it.
+- **Landscape only.** The Urkunde's photo box is landscape. A web page cannot
+  lock the orientation of the phone's camera app, so the app checks the
+  shrunk photo: a portrait or square one shows „Hochformat: bitte das Handy
+  quer halten und neu aufnehmen.“ and offers only "Neu aufnehmen" and
+  "Zurück", never "Speichern". The list says „Handy quer halten.“ under its
+  title. The server does not check; the phone app is the only uploader.
 
 **Shrinking:** before upload the app draws the picture onto a canvas with its
 long edge at 2000 px and encodes it as JPEG (quality 0.85, roughly
@@ -196,7 +202,7 @@ Decided by the user:
 - A day that was never closed keeps its photos until it is closed and the
   server restarts after that.
 - After the sweep, an Urkunde prints without the photo, like today's
-  certificate without one. The manifest detail shows "Kein Foto".
+  certificate without one. The manifest detail shows the gray placeholder.
 
 **Privacy notice:** `PRIVACY_TEXT` in `src/server/config.ts` gets the photo:
 in "Welche Daten" add „ein Foto von dir nach dem Sprung, wenn du eines
@@ -217,12 +223,17 @@ of this work.
 
 ### Manifest
 
-In the guest detail (`web/manifest/src/Detail.tsx`), near "Urkunde drucken":
+In the guest detail (`web/manifest/src/Detail.tsx`), at the left of the
+guest facts:
 
-- A small thumbnail of the photo, or the note "Kein Foto" when there is none,
-  so staff see before printing whether the photo is in.
-- "Foto entfernen" (with confirmation) for a photo taken of the wrong person
-  that should not be replaced by a new one.
+- The photo, shown whole (not cropped), with "Foto entfernen" below it. Photo
+  and button together are exactly as tall as the facts beside them; at 1920
+  px wide that makes the photo frame 4:3.
+- Without a photo, the frame shows a gray person on a gray background instead,
+  one of three by gender (male, female, diverse; a guest without gender gets
+  the diverse one). It is named „Kein Foto“ for screen readers.
+- "Foto entfernen" (with confirmation) is for a photo taken of the wrong
+  person that should not be replaced by a new one.
 
 The manifest list does not change.
 

@@ -7,6 +7,7 @@ import { Bonjour } from 'bonjour-service'
 import { openDb } from './db'
 import { loadConfig, saveConfig } from './config'
 import { buildServer } from './index'
+import { sweepPhotos } from './photos'
 import { registerStatic } from './static'
 import { notifyRegistration } from './notify'
 import { pickPathWindows } from './pickPathWin'
@@ -119,6 +120,13 @@ if (missingFonts.length > 0) {
 }
 
 const db = openDb(path.join(dir, 'tandem.db'), nativeBinding)
+const photosDir = path.join(dir, 'fotos')
+try {
+  sweepPhotos(db, photosDir, (msg, err) => console.warn(`[tandem] ${msg}`, err ?? ''))
+} catch (err) {
+  // Clearing out old photos must never keep the server from starting.
+  console.warn('[tandem] Photo clean-up failed', err)
+}
 const cfgRef = { current: loadConfig(dir) }
 // Only the shipped exe pops desktop toasts — a dev `npm start`, the e2e run
 // (also boots this file) and unit tests (which use buildServer directly, never
@@ -144,7 +152,7 @@ const updateControls: UpdateControls | undefined = isPackaged
 // instead of the operator killing the console window.
 const app = buildServer(db, cfgRef, contractTemplate, urkundeTemplate, (c) => saveConfig(dir, c), notify, pickPath,
   () => { void shutdown('Beenden über das Manifest') }, updateControls, undefined, undefined,
-  path.join(dir, 'fotos'))
+  photosDir)
 
 app.get('/api/contract', async () => ({ text: cfgRef.current.contractText }))
 

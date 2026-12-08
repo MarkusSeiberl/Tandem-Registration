@@ -54,7 +54,7 @@ export function buildServer(
   app.get('/api/privacy', async () => ({ text: cfgRef.current.privacyText }))
   registerRegistrationRoutes(app, db, sse, cfgRef, contractTemplate, notify, photosDir)
   registerPhotoRoutes(app, db, sse, photosDir)
-  registerUrkundeRoutes(app, db, urkundeTemplate)
+  registerUrkundeRoutes(app, db, urkundeTemplate, photosDir)
   registerStammdatenRoutes(app, db)
   registerExportRoutes(app, db, cfgRef, sse)
   registerDayManagerRoutes(app, db)

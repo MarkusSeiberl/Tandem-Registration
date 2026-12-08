@@ -33,7 +33,7 @@ export default function GuestPhoto({ guest, photo, onRetake, onBack, onSaved, on
     setSaving(false)
   }
 
-  const src = photo ? photo.url : photoUrl(guest.id)
+  const src = photo ? photo.url : guest.photo_version ? photoUrl(guest.id, guest.photo_version) : null
 
   return (
     <main className="photo-screen">

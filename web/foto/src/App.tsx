@@ -12,6 +12,8 @@ interface Selection {
   photo: { blob: Blob; url: string } | null
 }
 
+const LOAD_ERROR = 'Die Liste konnte nicht geladen werden.'
+
 export default function App() {
   const [guests, setGuests] = useState<PhotoGuest[] | null>(null)
   const [selection, setSelectionState] = useState<Selection | null>(null)
@@ -30,12 +32,25 @@ export default function App() {
 
   const reload = useCallback(() => {
     listPhotoGuests()
-      .then(setGuests)
-      .catch(() => setNotice('Die Liste konnte nicht geladen werden.'))
+      .then((list) => {
+        setGuests(list)
+        // Only the load error goes away; other notices stay until dismissed.
+        setNotice((n) => (n === LOAD_ERROR ? null : n))
+      })
+      .catch(() => setNotice(LOAD_ERROR))
   }, [])
 
   useEffect(reload, [reload])
   useChanged(reload)
+
+  // The phone sleeps between uses and misses SSE events meanwhile.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [reload])
 
   const openCamera = (guest: PhotoGuest) => {
     target.current = guest

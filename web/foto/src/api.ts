@@ -3,6 +3,8 @@ export interface PhotoGuest {
   first_name: string
   last_name: string
   has_photo: boolean
+  /** The stored photo's file name, new for every upload; null without photo. */
+  photo_version: string | null
 }
 
 export async function listPhotoGuests(): Promise<PhotoGuest[]> {
@@ -11,9 +13,10 @@ export async function listPhotoGuests(): Promise<PhotoGuest[]> {
   return res.json()
 }
 
-// The server sends no-store, so a retake never shows the old photo.
-export function photoUrl(id: number): string {
-  return `/api/registrations/${id}/photo.jpg`
+// no-store is not enough: a browser reuses an image it already decoded for the
+// same URL. Every upload has a new file name, and that name is the version.
+export function photoUrl(id: number, version: string): string {
+  return `/api/registrations/${id}/photo.jpg?v=${encodeURIComponent(version)}`
 }
 
 export type UploadResult = { ok: true } | { ok: false; gone: boolean; message: string }

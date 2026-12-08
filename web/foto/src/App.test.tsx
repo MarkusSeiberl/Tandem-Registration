@@ -9,13 +9,13 @@ import { fireChangedEvent } from './setupTests'
 vi.mock('./api', () => ({
   listPhotoGuests: vi.fn(),
   uploadPhoto: vi.fn(),
-  photoUrl: (id: number) => `/api/registrations/${id}/photo.jpg`,
+  photoUrl: (id: number, version: string) => `/api/registrations/${id}/photo.jpg?v=${version}`,
 }))
 vi.mock('./shrink', () => ({ shrinkPhoto: vi.fn() }))
 
 const GUESTS = [
-  { id: 1, first_name: 'Anna', last_name: 'Muster', has_photo: false },
-  { id: 2, first_name: 'Ben', last_name: 'Beispiel', has_photo: true },
+  { id: 1, first_name: 'Anna', last_name: 'Muster', has_photo: false, photo_version: null },
+  { id: 2, first_name: 'Ben', last_name: 'Beispiel', has_photo: true, photo_version: 'ben-1.jpg' },
 ]
 const WLAN = 'Speichern fehlgeschlagen. Prüfe das WLAN und versuche es noch einmal.'
 const shrunk = new Blob(['x'], { type: 'image/jpeg' })
@@ -103,7 +103,7 @@ describe('photo app', () => {
     render(<App />)
     await userEvent.setup().click(await screen.findByRole('button', { name: /Ben Beispiel/ }))
     expect(screen.getByRole('heading', { name: 'Ben Beispiel' })).toBeInTheDocument()
-    expect(screen.getByRole('img')).toHaveAttribute('src', '/api/registrations/2/photo.jpg')
+    expect(screen.getByRole('img')).toHaveAttribute('src', '/api/registrations/2/photo.jpg?v=ben-1.jpg')
     expect(screen.getByRole('button', { name: 'Neu aufnehmen' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Zurück' })).toBeInTheDocument()
   })
@@ -113,5 +113,28 @@ describe('photo app', () => {
     await screen.findByRole('button', { name: /Anna Muster/ })
     fireChangedEvent()
     await waitFor(() => expect(listPhotoGuests).toHaveBeenCalledTimes(2))
+  })
+
+  it('clears the load error once a reload succeeds', async () => {
+    vi.mocked(listPhotoGuests).mockRejectedValueOnce(new Error('offline'))
+    render(<App />)
+    expect(await screen.findByText('Die Liste konnte nicht geladen werden.')).toBeInTheDocument()
+    fireChangedEvent()
+    expect(await screen.findByRole('button', { name: /Anna Muster/ })).toBeInTheDocument()
+    expect(screen.queryByText('Die Liste konnte nicht geladen werden.')).not.toBeInTheDocument()
+  })
+
+  it('reloads the list when the page becomes visible again', async () => {
+    render(<App />)
+    await screen.findByRole('button', { name: /Anna Muster/ })
+    expect(listPhotoGuests).toHaveBeenCalledTimes(1)
+    const state = vi.spyOn(document, 'visibilityState', 'get')
+    state.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(listPhotoGuests).toHaveBeenCalledTimes(1)
+    state.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(listPhotoGuests).toHaveBeenCalledTimes(2))
+    state.mockRestore()
   })
 })

@@ -5,11 +5,12 @@ import { shrinkPhoto } from './shrink'
 import { useChanged } from './useChanged'
 import GuestList from './GuestList'
 import GuestPhoto from './GuestPhoto'
+import type { TakenPhoto } from './GuestPhoto'
 
 interface Selection {
   guest: PhotoGuest
   /** Shrunk photo taken in this session; null while only the stored one is shown. */
-  photo: { blob: Blob; url: string } | null
+  photo: TakenPhoto | null
 }
 
 const LOAD_ERROR = 'Die Liste konnte nicht geladen werden.'
@@ -70,8 +71,8 @@ export default function App() {
     const guest = target.current
     if (!file || !guest) return
     try {
-      const blob = await shrinkPhoto(file)
-      setSelection({ guest, photo: { blob, url: URL.createObjectURL(blob) } })
+      const { blob, width, height } = await shrinkPhoto(file)
+      setSelection({ guest, photo: { blob, url: URL.createObjectURL(blob), landscape: width > height } })
     } catch {
       setNotice('Das Foto konnte nicht verarbeitet werden.')
       setSelection(null)

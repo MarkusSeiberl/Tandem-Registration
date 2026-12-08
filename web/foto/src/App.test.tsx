@@ -17,13 +17,14 @@ const GUESTS = [
   { id: 1, first_name: 'Anna', last_name: 'Muster', tandem_master: 'Hans Gruber', has_photo: false, photo_version: null },
   { id: 2, first_name: 'Ben', last_name: 'Beispiel', tandem_master: null, has_photo: true, photo_version: 'ben-1.jpg' },
 ]
+const PORTRAIT = 'Hochformat: bitte das Handy quer halten und neu aufnehmen.'
 const WLAN = 'Speichern fehlgeschlagen. Prüfe das WLAN und versuche es noch einmal.'
 const shrunk = new Blob(['x'], { type: 'image/jpeg' })
 
 beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(listPhotoGuests).mockResolvedValue(GUESTS)
-  vi.mocked(shrinkPhoto).mockResolvedValue(shrunk)
+  vi.mocked(shrinkPhoto).mockResolvedValue({ blob: shrunk, width: 2000, height: 1500 })
   URL.createObjectURL = vi.fn(() => 'blob:preview')
   URL.revokeObjectURL = vi.fn()
 })
@@ -69,6 +70,29 @@ describe('photo app', () => {
     expect(screen.getByText('TM Hans Gruber')).toBeInTheDocument()
     expect(screen.getByRole('img')).toHaveAttribute('src', 'blob:preview')
     expect(screen.getByRole('button', { name: 'Neu aufnehmen' })).toBeInTheDocument()
+  })
+
+  it('refuses a portrait photo and asks to hold the phone sideways', async () => {
+    vi.mocked(shrinkPhoto).mockResolvedValue({ blob: shrunk, width: 1500, height: 2000 })
+    const { container } = render(<App />)
+    await takePhotoOfAnna(container)
+    expect(screen.getByRole('alert')).toHaveTextContent(PORTRAIT)
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Neu aufnehmen' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zurück' })).toBeInTheDocument()
+    expect(uploadPhoto).not.toHaveBeenCalled()
+  })
+
+  it('treats a square photo as not landscape', async () => {
+    vi.mocked(shrinkPhoto).mockResolvedValue({ blob: shrunk, width: 1500, height: 1500 })
+    const { container } = render(<App />)
+    await takePhotoOfAnna(container)
+    expect(screen.getByRole('alert')).toHaveTextContent(PORTRAIT)
+  })
+
+  it('asks for landscape on the list', async () => {
+    render(<App />)
+    expect(await screen.findByText('Handy quer halten.')).toBeInTheDocument()
   })
 
   it('saves and returns to the list', async () => {

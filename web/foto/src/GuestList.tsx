@@ -15,6 +15,7 @@ export default function GuestList({ guests, notice, onPick }: Props) {
   return (
     <main className="list-screen">
       <h1>Fotos – {today}</h1>
+      <p className="hint">Handy quer halten.</p>
       {notice && (
         <p role="alert" className="notice">
           {notice}

@@ -125,6 +125,11 @@ button {
   color: var(--text-muted);
 }
 
+.hint {
+  margin: -8px 0 16px;
+  color: var(--text-muted);
+}
+
 .notice {
   color: var(--error);
   font-weight: 600;

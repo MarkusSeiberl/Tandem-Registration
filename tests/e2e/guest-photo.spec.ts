@@ -71,8 +71,8 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
   expect(pdf.status()).toBe(200)
   expect(doCount(await pdfText(await pdf.body()))).toBe(baseline + 1)
 
-  // A retake in another orientation: reopening the guest must show the new
-  // photo, not the one the page already decoded.
+  // A retake: a portrait photo is refused, then a 16:9 one is saved. Reopening
+  // the guest must show the new photo, not the one the page already decoded.
   const guest = page.getByRole('button', { name: 'Paula Fotogast TM Fritz Fotomaster Foto ✓' })
   await guest.tap()
   await expect(page.getByRole('heading', { name: 'Paula Fotogast' })).toBeVisible()
@@ -81,7 +81,13 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
   await (await retakeChooser).setFiles({
     name: 'tall.jpg', mimeType: 'image/jpeg', buffer: await makeJpeg(page, 3000, 4000),
   })
-  await expect(page.getByRole('heading', { name: 'Paula Fotogast' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText('Hochformat: bitte das Handy quer halten und neu aufnehmen.')
+  await expect(page.getByRole('button', { name: 'Speichern' })).toHaveCount(0)
+  const wideChooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Neu aufnehmen' }).tap()
+  await (await wideChooser).setFiles({
+    name: 'wide.jpg', mimeType: 'image/jpeg', buffer: await makeJpeg(page, 4000, 2250),
+  })
   await page.getByRole('button', { name: 'Speichern' }).tap()
   await expect(guest).toBeVisible()
 
@@ -90,5 +96,5 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
   await expect(shown).toBeVisible()
   await expect.poll(() => shown.evaluate((img: HTMLImageElement) => ({
     width: img.naturalWidth, height: img.naturalHeight,
-  }))).toEqual({ width: 1500, height: 2000 })
+  }))).toEqual({ width: 2000, height: 1125 })
 })

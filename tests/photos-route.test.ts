@@ -188,3 +188,18 @@ test('photo-guests lists today with the missing photos first', async () => {
   expect(other.json()).toEqual([])
   await app.close()
 })
+
+test('refuses an empty body and keeps the old photo', async () => {
+  const { app, photosDir } = testServer()
+  const id = await register(app)
+  await putPhoto(app, id, JPEG)
+
+  const bad = await putPhoto(app, id, Buffer.alloc(0))
+
+  expect(bad.statusCode).toBe(400)
+  const get = await getPhoto(app, id)
+  expect(get.statusCode).toBe(200)
+  expect(Buffer.compare(get.rawPayload, JPEG)).toBe(0)
+  expect(fs.readdirSync(photosDir)).toHaveLength(1)
+  await app.close()
+})

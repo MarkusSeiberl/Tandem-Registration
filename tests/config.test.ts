@@ -112,6 +112,14 @@ test('the Datenschutztext is not marked up behind the club back', async () => {
   expect(loadConfig(dir).privacyText).toBe('Absprung: steht hier zufaellig')
 })
 
+test('the default privacy text covers the guest photo', async () => {
+  const dir = await makeDir()
+  const text = loadConfig(dir).privacyText
+  expect(text).toContain('ein Foto von dir nach dem Sprung, wenn du eines möchtest')
+  expect(text).toContain('Art. 6 Abs. 1 lit. f DSGVO')
+  expect(text).toContain('löschen es nach dem Sprungtag')
+})
+
 test('loadConfig fills the mail block per key', async () => {
   const dir = await makeDir({ mail: { address: 'club@gmail.com' } })
   expect(loadConfig(dir).mail).toEqual({

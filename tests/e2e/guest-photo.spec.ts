@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { pdfText } from '../helpers/pdfText'
 
 // Phone-sized screen, as on the club phone the photo app is made for.
@@ -16,6 +17,22 @@ const guestBody = (first_name: string) => ({
 // The template draws its own logo, so images are counted, not just looked for.
 const doCount = (text: string) => (text.match(/ Do\b/g) ?? []).length
 
+// A JPEG made in the page, as big as a phone photo.
+async function makeJpeg(page: Page, width: number, height: number): Promise<Buffer> {
+  const base64 = await page.evaluate(({ width, height }) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#3366cc'
+    ctx.fillRect(0, 0, width, height)
+    ctx.fillStyle = '#ffcc00'
+    ctx.fillRect(width / 4, height / 4, width / 2, height / 2)
+    return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]
+  }, { width, height })
+  return Buffer.from(base64, 'base64')
+}
+
 test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, request }) => {
   const created = await request.post('/api/registrations', { data: guestBody('Paula') })
   expect(created.status()).toBe(201)
@@ -28,19 +45,7 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
   const row = page.getByRole('button', { name: 'Paula Fotogast kein Foto' })
   await expect(row).toBeVisible()
 
-  // A 4000x3000 JPEG made in the page, as big as a phone photo.
-  const base64 = await page.evaluate(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 4000
-    canvas.height = 3000
-    const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#3366cc'
-    ctx.fillRect(0, 0, 4000, 3000)
-    ctx.fillStyle = '#ffcc00'
-    ctx.fillRect(1000, 750, 2000, 1500)
-    return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]
-  })
-  const buffer = Buffer.from(base64, 'base64')
+  const buffer = await makeJpeg(page, 4000, 3000)
 
   const chooser = page.waitForEvent('filechooser')
   await row.tap()
@@ -62,4 +67,25 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
   const pdf = await request.get(`/api/registrations/${id}/urkunde.pdf`)
   expect(pdf.status()).toBe(200)
   expect(doCount(await pdfText(await pdf.body()))).toBe(baseline + 1)
+
+  // A retake in another orientation: reopening the guest must show the new
+  // photo, not the one the page already decoded.
+  const guest = page.getByRole('button', { name: 'Paula Fotogast Foto ✓' })
+  await guest.tap()
+  await expect(page.getByRole('heading', { name: 'Paula Fotogast' })).toBeVisible()
+  const retakeChooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Neu aufnehmen' }).tap()
+  await (await retakeChooser).setFiles({
+    name: 'tall.jpg', mimeType: 'image/jpeg', buffer: await makeJpeg(page, 3000, 4000),
+  })
+  await expect(page.getByRole('heading', { name: 'Paula Fotogast' })).toBeVisible()
+  await page.getByRole('button', { name: 'Speichern' }).tap()
+  await expect(guest).toBeVisible()
+
+  await guest.tap()
+  const shown = page.locator('.preview img')
+  await expect(shown).toBeVisible()
+  await expect.poll(() => shown.evaluate((img: HTMLImageElement) => ({
+    width: img.naturalWidth, height: img.naturalHeight,
+  }))).toEqual({ width: 1500, height: 2000 })
 })

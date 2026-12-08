@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import {
   checkVoucher, dayTables, patch, remove, flyers as fetchFlyers, masters as fetchMasters,
-  contractPdfUrl, urkundePdfUrl,
+  contractPdfUrl, urkundePdfUrl, photoUrl, removePhoto,
 } from './api'
 import type {
   CollectedVia, DayTables, ExtraBooking, ManifestPatch, PaymentMethod, Prices, Registration,
@@ -89,6 +89,10 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
   const [collectOpen, setCollectOpen] = useState(false)
   const [collecting, setCollecting] = useState(false)
   const [collectError, setCollectError] = useState<string | null>(null)
+  // Follows the row, so a photo taken or removed elsewhere shows up here too.
+  const [hasPhoto, setHasPhoto] = useState(!!registration.photo_filename)
+  const [removingPhoto, setRemovingPhoto] = useState(false)
+  useEffect(() => { setHasPhoto(!!registration.photo_filename) }, [registration.photo_filename])
 
   const ids = {
     voucherNumber: useId(),
@@ -407,6 +411,23 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     }
   }
 
+  async function handleRemovePhoto() {
+    const confirmed = window.confirm(
+      `Foto von ${registration.first_name} ${registration.last_name} entfernen?`
+    )
+    if (!confirmed) return
+    setRemovingPhoto(true)
+    setError(null)
+    try {
+      await removePhoto(registration.id)
+      setHasPhoto(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Foto entfernen fehlgeschlagen')
+    } finally {
+      setRemovingPhoto(false)
+    }
+  }
+
   const retry = () => setLoadAttempt((n) => n + 1)
 
   return (
@@ -467,6 +488,30 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
             <dd>{registration.phone}</dd>
           </div>
         </dl>
+
+        {/* What the Urkunde will show, so staff see it before printing. */}
+        <div className="guest-photo">
+          <span className="guest-photo-label">Foto</span>
+          {hasPhoto ? (
+            <>
+              <img
+                className="guest-photo-thumb"
+                src={photoUrl(registration.id)}
+                alt={`Foto von ${registration.first_name} ${registration.last_name}`}
+              />
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={handleRemovePhoto}
+                disabled={removingPhoto}
+              >
+                {removingPhoto ? 'Wird entfernt…' : 'Foto entfernen'}
+              </button>
+            </>
+          ) : (
+            <span className="guest-photo-none">Kein Foto</span>
+          )}
+        </div>
       </section>
 
       <div className="detail-cols">

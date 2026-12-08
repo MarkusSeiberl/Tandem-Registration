@@ -54,6 +54,7 @@ function makeRow(overrides: Partial<Registration>): Registration {
     email: 'anna@example.com',
     phone: '0664 1234567',
     contract_pdf_filename: null,
+    photo_filename: null,
     accepted_terms: 1,
     tandem_master_id: null,
     load_number: null,

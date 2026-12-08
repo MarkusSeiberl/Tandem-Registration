@@ -17,6 +17,8 @@ vi.mock('./api', () => ({
   getApiBase: vi.fn(() => ''),
   checkVoucher: vi.fn(),
   dayTables: vi.fn(),
+  photoUrl: vi.fn((id: number) => `/api/registrations/${id}/photo.jpg`),
+  removePhoto: vi.fn(),
 }))
 
 const PRICES = {
@@ -44,6 +46,7 @@ function makeRegistration(overrides: Partial<Registration> = {}): Registration {
     email: 'anna@example.com',
     phone: '0664 1234567',
     contract_pdf_filename: null,
+    photo_filename: null,
     accepted_terms: 1,
     tandem_master_id: null,
     load_number: null,
@@ -494,6 +497,67 @@ describe('Detail', () => {
     const bar = within(document.querySelector('.save-bar') as HTMLElement)
     expect(await bar.findByText('Löschen fehlgeschlagen')).toBeInTheDocument()
     expect(onBack).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('says Kein Foto when the guest has none', async () => {
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    expect(screen.getByText('Kein Foto')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Foto entfernen' })).not.toBeInTheDocument()
+  })
+
+  it('shows the photo when there is one', async () => {
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    const img = screen.getByRole('img', { name: 'Foto von Anna Muster' })
+    expect(img.getAttribute('src')).toContain('/api/registrations/1/photo.jpg')
+    expect(screen.queryByText('Kein Foto')).not.toBeInTheDocument()
+  })
+
+  it('removes the photo after confirmation', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.mocked(api.removePhoto).mockResolvedValue(undefined)
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.click(screen.getByRole('button', { name: 'Foto entfernen' }))
+
+    expect(confirm).toHaveBeenCalledWith('Foto von Anna Muster entfernen?')
+    expect(api.removePhoto).toHaveBeenCalledWith(1)
+    expect(await screen.findByText('Kein Foto')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Foto von Anna Muster' })).not.toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('keeps the photo when removal is not confirmed', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.click(screen.getByRole('button', { name: 'Foto entfernen' }))
+
+    expect(api.removePhoto).not.toHaveBeenCalled()
+    expect(screen.getByRole('img', { name: 'Foto von Anna Muster' })).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('keeps the photo and reports a failed removal', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.mocked(api.removePhoto).mockRejectedValue(new Error('Foto entfernen fehlgeschlagen'))
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.click(screen.getByRole('button', { name: 'Foto entfernen' }))
+
+    const bar = within(document.querySelector('.save-bar') as HTMLElement)
+    expect(await bar.findByText('Foto entfernen fehlgeschlagen')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Foto von Anna Muster' })).toBeInTheDocument()
     confirm.mockRestore()
   })
 

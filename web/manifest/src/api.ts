@@ -71,6 +71,8 @@ export interface Registration {
   email: string
   phone: string
   contract_pdf_filename: string | null
+  // The guest photo taken on the club phone for the Urkunde; null when there is none.
+  photo_filename: string | null
   accepted_terms: number
   tandem_master_id: number | null
   load_number: number | null
@@ -323,6 +325,15 @@ export async function checkPaths(fields: Partial<Record<PathField, string>>): Pr
 
 export function contractPdfUrl(id: number): string {
   return apiUrl(`/api/registrations/${id}/contract.pdf`)
+}
+
+export function photoUrl(id: number): string {
+  return apiUrl(`/api/registrations/${id}/photo.jpg`)
+}
+
+export async function removePhoto(id: number): Promise<void> {
+  const res = await fetch(apiUrl(`/api/registrations/${id}/photo`), { method: 'DELETE' })
+  if (!res.ok) throw new Error(await errorMessage(res, 'Foto entfernen fehlgeschlagen'))
 }
 
 export function urkundePdfUrl(id: number): string {

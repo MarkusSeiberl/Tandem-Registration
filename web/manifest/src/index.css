@@ -1924,6 +1924,37 @@ html:has(.save-bar) {
   border-radius: 8px 8px 0 0;
 }
 
+/* The guest photo as the Urkunde will print it: a small thumbnail with the one
+   action that belongs to it, set apart from the facts by a rule. */
+.guest-photo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.guest-photo-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.guest-photo-thumb {
+  height: 72px;
+  width: auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.guest-photo-none {
+  font-size: 14px;
+  color: var(--text-quiet);
+}
+
 /* Speichern sits between the two secondary actions and the delete, not at the
    far edge of the bar — `.save-bar .btn.primary { margin-left: auto }` would
    push it past them. Chained onto `.save-bar` rather than left as a same-

@@ -249,15 +249,20 @@ test('photo-guests lists today with the missing photos first', async () => {
   const b = await register(app, 'Bert', 'Beispiel')
   const c = await register(app, 'Cora', 'Clever')
   await putPhoto(app, a, JPEG)
+  // An inactive master still shows: the guest flew with him today.
+  const hans = db.prepare("INSERT INTO tandem_masters (name, active) VALUES ('Hans Gruber', 0)").run().lastInsertRowid
+  const eva = db.prepare("INSERT INTO tandem_masters (name, active) VALUES ('Eva Berger', 1)").run().lastInsertRowid
+  db.prepare('UPDATE registrations SET tandem_master_id=? WHERE id=?').run(hans, a)
+  db.prepare('UPDATE registrations SET tandem_master_id=? WHERE id=?').run(eva, c)
   const aVersion = (db.prepare('SELECT photo_filename FROM registrations WHERE id=?').get(a) as any).photo_filename
 
   const res = await app.inject({ method: 'GET', url: '/api/photo-guests' })
 
   expect(res.statusCode).toBe(200)
   expect(res.json()).toEqual([
-    { id: b, first_name: 'Bert', last_name: 'Beispiel', has_photo: false, photo_version: null },
-    { id: c, first_name: 'Cora', last_name: 'Clever', has_photo: false, photo_version: null },
-    { id: a, first_name: 'Anna', last_name: 'Muster', has_photo: true, photo_version: aVersion },
+    { id: b, first_name: 'Bert', last_name: 'Beispiel', tandem_master: null, has_photo: false, photo_version: null },
+    { id: c, first_name: 'Cora', last_name: 'Clever', tandem_master: 'Eva Berger', has_photo: false, photo_version: null },
+    { id: a, first_name: 'Anna', last_name: 'Muster', tandem_master: 'Hans Gruber', has_photo: true, photo_version: aVersion },
   ])
 
   const other = await app.inject({ method: 'GET', url: '/api/photo-guests?date=2000-01-01' })

@@ -88,14 +88,19 @@ readable outdoors, German UI.
 ```
 Fotos – Di 08.12.
 ┌──────────────────────────────┐
-│ Tom Huber        ○ kein Foto │
-│ Lisa Mayr        ○ kein Foto │
-│ Anna Berger      ● Foto ✓    │
+│ Tom Huber                    │
+│ TM Hans Gruber   ○ kein Foto │
+│ Lisa Mayr                    │
+│ ohne TM          ○ kein Foto │
+│ Anna Berger                  │
+│ TM Eva Berger    ● Foto ✓    │
 └──────────────────────────────┘
 ```
 
-- Guests of today's jump date (`GET /api/registrations`, which defaults to
-  today), first name and last name only.
+- Guests of today's jump date (`GET /api/photo-guests`, which defaults to
+  today): first name, last name and the Tandemmaster's name, nothing else.
+  Staff do not know every guest's face, but they know which Tandemmaster a
+  guest landed with; "ohne TM" when the manifest has not assigned one yet.
 - Guests without a photo come first, then guests with one; each group in
   registration order (the order the manifest uses).
 - Updates live through the existing SSE stream (`/api/events`, event
@@ -109,6 +114,7 @@ Fotos – Di 08.12.
 
 ```
 Tom Huber
+TM Hans Gruber
 ┌──────────────────────────────┐
 │                              │
 │        [ photo preview ]     │
@@ -117,8 +123,8 @@ Tom Huber
 [ Neu aufnehmen ]   [ Speichern ]
 ```
 
-- The guest's name is shown large above the photo, so staff can check the
-  match before saving.
+- The guest's name is shown large above the photo, with the Tandemmaster
+  below it, so staff can check the match before saving.
 - "Speichern" uploads; on success the app returns to the list. On failure
   (WLAN gone, server error) the photo stays on screen with a German error and
   the button stays available to retry. Nothing is lost silently.

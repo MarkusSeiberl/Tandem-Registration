@@ -14,8 +14,8 @@ vi.mock('./api', () => ({
 vi.mock('./shrink', () => ({ shrinkPhoto: vi.fn() }))
 
 const GUESTS = [
-  { id: 1, first_name: 'Anna', last_name: 'Muster', has_photo: false, photo_version: null },
-  { id: 2, first_name: 'Ben', last_name: 'Beispiel', has_photo: true, photo_version: 'ben-1.jpg' },
+  { id: 1, first_name: 'Anna', last_name: 'Muster', tandem_master: 'Hans Gruber', has_photo: false, photo_version: null },
+  { id: 2, first_name: 'Ben', last_name: 'Beispiel', tandem_master: null, has_photo: true, photo_version: 'ben-1.jpg' },
 ]
 const WLAN = 'Speichern fehlgeschlagen. Prüfe das WLAN und versuche es noch einmal.'
 const shrunk = new Blob(['x'], { type: 'image/jpeg' })
@@ -42,10 +42,10 @@ async function takePhotoOfAnna(container: HTMLElement) {
 }
 
 describe('photo app', () => {
-  it('lists the guests the server sends, with their photo state', async () => {
+  it('lists the guests the server sends, with their Tandemmaster and photo state', async () => {
     render(<App />)
-    expect(await screen.findByRole('button', { name: 'Anna Muster kein Foto' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ben Beispiel Foto ✓' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Anna Muster TM Hans Gruber kein Foto' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ben Beispiel ohne TM Foto ✓' })).toBeInTheDocument()
   })
 
   it('says so when there are no guests', async () => {
@@ -66,6 +66,7 @@ describe('photo app', () => {
     const { container } = render(<App />)
     const { file } = await takePhotoOfAnna(container)
     expect(shrinkPhoto).toHaveBeenCalledWith(file)
+    expect(screen.getByText('TM Hans Gruber')).toBeInTheDocument()
     expect(screen.getByRole('img')).toHaveAttribute('src', 'blob:preview')
     expect(screen.getByRole('button', { name: 'Neu aufnehmen' })).toBeInTheDocument()
   })

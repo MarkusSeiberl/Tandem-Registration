@@ -2,6 +2,8 @@ export interface PhotoGuest {
   id: number
   first_name: string
   last_name: string
+  /** Staff tell guests apart by who flew them; null until the manifest assigns one. */
+  tandem_master: string | null
   has_photo: boolean
   /** The stored photo's file name, new for every upload; null without photo. */
   photo_version: string | null

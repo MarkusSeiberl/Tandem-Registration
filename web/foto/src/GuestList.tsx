@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { PhotoGuest } from './api'
+import { masterLabel } from './masterLabel'
 
 const dateFormat = new Intl.DateTimeFormat('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit' })
 
@@ -24,8 +25,11 @@ export default function GuestList({ guests, notice, onPick }: Props) {
         {guests?.map((g) => (
           <li key={g.id}>
             <button type="button" className="guest-row" onClick={() => onPick(g)}>
-              <span className="guest-name">
-                {g.first_name} {g.last_name}
+              <span className="guest-who">
+                <span className="guest-name">
+                  {g.first_name} {g.last_name}
+                </span>{' '}
+                <span className="guest-master">{masterLabel(g.tandem_master)}</span>
               </span>{' '}
               <span className={g.has_photo ? 'photo-state done' : 'photo-state'}>
                 {g.has_photo ? 'Foto ✓' : 'kein Foto'}

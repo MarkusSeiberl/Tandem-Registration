@@ -37,12 +37,15 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
   const created = await request.post('/api/registrations', { data: guestBody('Paula') })
   expect(created.status()).toBe(201)
   const { id } = await created.json()
+  // Staff find the guest by who flew them, so the row names the Tandemmaster.
+  const master = await (await request.post('/api/masters', { data: { name: 'Fritz Fotomaster' } })).json()
+  await request.patch(`/api/registrations/${id}`, { data: { tandem_master_id: master.id } })
   const plain = await request.post('/api/registrations', { data: guestBody('Pia') })
   const plainPdf = await request.get(`/api/registrations/${(await plain.json()).id}/urkunde.pdf`)
   const baseline = doCount(await pdfText(await plainPdf.body()))
 
   await page.goto('/foto/')
-  const row = page.getByRole('button', { name: 'Paula Fotogast kein Foto' })
+  const row = page.getByRole('button', { name: 'Paula Fotogast TM Fritz Fotomaster kein Foto' })
   await expect(row).toBeVisible()
 
   const buffer = await makeJpeg(page, 4000, 3000)
@@ -54,7 +57,7 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
   await expect(page.getByRole('heading', { name: 'Paula Fotogast' })).toBeVisible()
   await expect(page.getByRole('img')).toBeVisible()
   await page.getByRole('button', { name: 'Speichern' }).tap()
-  await expect(page.getByRole('button', { name: 'Paula Fotogast Foto ✓' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Paula Fotogast TM Fritz Fotomaster Foto ✓' })).toBeVisible()
 
   const size = await page.evaluate(async (url) => {
     const img = new Image()
@@ -70,7 +73,7 @@ test('a phone photo lands on the Urkunde, shrunk to 2000 px', async ({ page, req
 
   // A retake in another orientation: reopening the guest must show the new
   // photo, not the one the page already decoded.
-  const guest = page.getByRole('button', { name: 'Paula Fotogast Foto ✓' })
+  const guest = page.getByRole('button', { name: 'Paula Fotogast TM Fritz Fotomaster Foto ✓' })
   await guest.tap()
   await expect(page.getByRole('heading', { name: 'Paula Fotogast' })).toBeVisible()
   const retakeChooser = page.waitForEvent('filechooser')

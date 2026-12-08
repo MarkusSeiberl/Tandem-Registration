@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { photoUrl, uploadPhoto } from './api'
 import type { PhotoGuest } from './api'
+import { masterLabel } from './masterLabel'
 
 interface Props {
   guest: PhotoGuest
@@ -40,6 +41,7 @@ export default function GuestPhoto({ guest, photo, onRetake, onBack, onSaved, on
       <h1>
         {guest.first_name} {guest.last_name}
       </h1>
+      <p className="photo-master">{masterLabel(guest.tandem_master)}</p>
       <div className="preview">
         {src && <img src={src} alt={`Foto von ${guest.first_name} ${guest.last_name}`} />}
       </div>

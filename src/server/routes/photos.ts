@@ -80,14 +80,20 @@ export function registerPhotoRoutes(
   })
 
   // Deliberately slimmer than GET /api/registrations: the phone gets no contact
-  // or money fields, and no voucher-list check runs.
+  // or money fields, and no voucher-list check runs. The Tandemmaster is there
+  // because staff know who flew with whom, not every guest's face.
   app.get('/api/photo-guests', async (req) => {
     const date = (req.query as any).date || today()
     const rows = db.prepare(
-      `SELECT id, first_name, last_name, photo_filename IS NOT NULL AS has_photo, photo_filename AS photo_version
-       FROM registrations WHERE jump_date=?
-       ORDER BY has_photo, id`,
-    ).all(date) as { id: number; first_name: string; last_name: string; has_photo: number; photo_version: string | null }[]
+      `SELECT r.id, r.first_name, r.last_name, m.name AS tandem_master,
+              r.photo_filename IS NOT NULL AS has_photo, r.photo_filename AS photo_version
+       FROM registrations r LEFT JOIN tandem_masters m ON m.id = r.tandem_master_id
+       WHERE r.jump_date=?
+       ORDER BY has_photo, r.id`,
+    ).all(date) as {
+      id: number; first_name: string; last_name: string; tandem_master: string | null
+      has_photo: number; photo_version: string | null
+    }[]
     return rows.map((r) => ({ ...r, has_photo: r.has_photo === 1 }))
   })
 }

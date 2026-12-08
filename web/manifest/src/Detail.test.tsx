@@ -5,6 +5,7 @@ import Detail from './Detail'
 import * as api from './api'
 import type { Registration } from './api'
 import { today } from './date'
+import { fireChangedEvent } from './setupTests'
 
 vi.mock('./api', () => ({
   patch: vi.fn(),
@@ -17,7 +18,8 @@ vi.mock('./api', () => ({
   getApiBase: vi.fn(() => ''),
   checkVoucher: vi.fn(),
   dayTables: vi.fn(),
-  photoUrl: vi.fn((id: number) => `/api/registrations/${id}/photo.jpg`),
+  photoUrl: vi.fn((id: number, version: string) => `/api/registrations/${id}/photo.jpg?v=${version}`),
+  list: vi.fn(),
   removePhoto: vi.fn(),
 }))
 
@@ -100,6 +102,7 @@ describe('Detail', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(api.masters).mockResolvedValue([])
+    vi.mocked(api.list).mockResolvedValue([])
     vi.mocked(api.flyers).mockResolvedValue([{ id: 7, name: 'Peter' }])
     // The screen prices from the day the jump belongs to, not from the settings.
     vi.mocked(api.dayTables).mockResolvedValue({
@@ -513,8 +516,49 @@ describe('Detail', () => {
     await screen.findByText('Zu kassieren')
 
     const img = screen.getByRole('img', { name: 'Foto von Anna Muster' })
-    expect(img.getAttribute('src')).toContain('/api/registrations/1/photo.jpg')
+    expect(img.getAttribute('src')).toBe('/api/registrations/1/photo.jpg?v=p1.jpg')
     expect(screen.queryByText('Kein Foto')).not.toBeInTheDocument()
+  })
+
+  it('follows a row whose photo changed', async () => {
+    const { rerender } = render(
+      <Detail registration={makeRegistration({ photo_filename: 'p1.jpg' })} onBack={vi.fn()} onSaved={vi.fn()} />)
+    await screen.findByText('Zu kassieren')
+
+    rerender(
+      <Detail registration={makeRegistration({ photo_filename: 'p2.jpg' })} onBack={vi.fn()} onSaved={vi.fn()} />)
+
+    expect(screen.getByRole('img', { name: 'Foto von Anna Muster' }).getAttribute('src'))
+      .toBe('/api/registrations/1/photo.jpg?v=p2.jpg')
+  })
+
+  it('shows a photo taken meanwhile and keeps unsaved edits', async () => {
+    const user = userEvent.setup()
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+    await user.selectOptions(screen.getByLabelText('Zahlungsart'), 'cash')
+    vi.mocked(api.list).mockResolvedValue([
+      makeRegistration({ id: 2, photo_filename: 'other.jpg' }),
+      makeRegistration({ photo_filename: 'p2.jpg' }),
+    ])
+
+    act(() => fireChangedEvent())
+
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: 'Foto von Anna Muster' }).getAttribute('src'))
+        .toBe('/api/registrations/1/photo.jpg?v=p2.jpg'))
+    expect(api.list).toHaveBeenCalledWith('2026-07-09')
+    expect(screen.getByLabelText('Zahlungsart')).toHaveValue('cash')
+  })
+
+  it('shows Kein Foto when the photo was removed meanwhile', async () => {
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+    vi.mocked(api.list).mockResolvedValue([makeRegistration({ photo_filename: null })])
+
+    act(() => fireChangedEvent())
+
+    expect(await screen.findByText('Kein Foto')).toBeInTheDocument()
   })
 
   it('removes the photo after confirmation', async () => {

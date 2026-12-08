@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import {
   checkVoucher, dayTables, patch, remove, flyers as fetchFlyers, masters as fetchMasters,
-  contractPdfUrl, urkundePdfUrl, photoUrl, removePhoto,
+  contractPdfUrl, urkundePdfUrl, photoUrl, removePhoto, list as listDay,
 } from './api'
 import type {
   CollectedVia, DayTables, ExtraBooking, ManifestPatch, PaymentMethod, Prices, Registration,
@@ -17,6 +17,7 @@ import {
 } from './pricing'
 import { formatDate, voucherAmountText, voucherServiceText, voucherStatusText } from './voucher'
 import { today } from './date'
+import { useEvents } from './useEvents'
 import CollectDialog from './CollectDialog'
 import TrashIcon from './TrashIcon'
 
@@ -89,10 +90,27 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
   const [collectOpen, setCollectOpen] = useState(false)
   const [collecting, setCollecting] = useState(false)
   const [collectError, setCollectError] = useState<string | null>(null)
-  // Follows the row, so a photo taken or removed elsewhere shows up here too.
-  const [hasPhoto, setHasPhoto] = useState(!!registration.photo_filename)
+  // The photo is the one thing here that changes on its own while the screen
+  // is open (it is taken on the club phone), so it has its own state, fed by
+  // the row and by the server's change events. Nothing else in the form is
+  // touched by either, so unsaved edits survive.
+  const [photoFilename, setPhotoFilename] = useState(registration.photo_filename)
+  const hasPhoto = !!photoFilename
   const [removingPhoto, setRemovingPhoto] = useState(false)
-  useEffect(() => { setHasPhoto(!!registration.photo_filename) }, [registration.photo_filename])
+  useEffect(() => { setPhotoFilename(registration.photo_filename) }, [registration.photo_filename])
+
+  const registrationId = registration.id
+  const jumpDate = registration.jump_date
+  useEvents(() => {
+    listDay(jumpDate)
+      .then((rows) => {
+        const row = rows.find((r) => r.id === registrationId)
+        if (row) setPhotoFilename(row.photo_filename)
+      })
+      .catch(() => {
+        // Nothing on screen depends on this read; the next change event retries.
+      })
+  })
 
   const ids = {
     voucherNumber: useId(),
@@ -420,7 +438,7 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     setError(null)
     try {
       await removePhoto(registration.id)
-      setHasPhoto(false)
+      setPhotoFilename(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Foto entfernen fehlgeschlagen')
     } finally {
@@ -496,7 +514,7 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
             <>
               <img
                 className="guest-photo-thumb"
-                src={photoUrl(registration.id)}
+                src={photoUrl(registration.id, photoFilename)}
                 alt={`Foto von ${registration.first_name} ${registration.last_name}`}
               />
               <button

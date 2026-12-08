@@ -327,8 +327,10 @@ export function contractPdfUrl(id: number): string {
   return apiUrl(`/api/registrations/${id}/contract.pdf`)
 }
 
-export function photoUrl(id: number): string {
-  return apiUrl(`/api/registrations/${id}/photo.jpg`)
+// The version is the stored file name, new for every upload: a browser reuses an
+// image it already decoded for the same URL, so a retake needs a new one.
+export function photoUrl(id: number, version: string): string {
+  return apiUrl(`/api/registrations/${id}/photo.jpg?v=${encodeURIComponent(version)}`)
 }
 
 export async function removePhoto(id: number): Promise<void> {

@@ -13,14 +13,6 @@ item once it exists, and tick the item when it is merged.
   instead of the current flow.
 - [ ] **Manifest for solo jumpers** *(large – break down into smaller items
   before starting)*
-- [ ] **Portrait photos on the phone: crop instead of refuse** – the photo app
-  refuses portrait and square photos ("Hochformat: bitte das Handy quer halten
-  und neu aufnehmen."), because a web page cannot lock the camera app's
-  orientation and a plain centre crop to landscape cuts off heads or feet.
-  Every portrait shot costs a retake while guest and Tandemmaster wait. Look
-  for a way to keep it: e.g. a crop frame on the photo screen that staff drag
-  into place before "Speichern", so the stored photo is still landscape for
-  the Urkunde's photo box.
 
 ## Done
 

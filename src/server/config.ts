@@ -132,6 +132,8 @@ Ich bestätige durch den TM eine umfassende Einweisung für den Tandem-Passagier
 // Einwilligung: der Gast nimmt diese Information zur Kenntnis, er erlaubt nichts,
 // was er später widerrufen und damit die Löschung eines aufbewahrungspflichtigen
 // Sprungdatensatzes verlangen könnte.
+// The guest photo rests on Art. 6 Abs. 1 lit. f DSGVO rather than on consent,
+// for the same reason.
 //
 // Name, Anschrift, ZVR und Kontakt stammen aus dem Impressum des Vereins
 // (skydive-freistadt.at). Die Aufbewahrungsdauer steht weiterhin als Platzhalter
@@ -139,9 +141,11 @@ Ich bestätige durch den TM eine umfassende Einweisung für den Tandem-Passagier
 // einer Datenschutzinformation wäre schlimmer als eine sichtbar offene.
 const PRIVACY_TEXT = `Verantwortlicher für die Verarbeitung deiner Daten ist der Heeresfallschirmspringerclub Freistadt (HFSC-Freistadt), ZVR 893240645, c/o Mag. Martin Brunner, Klauberweg 8/2/37, 4030 Linz, Österreich, erreichbar unter mailpoint@skydive-freistadt.at oder +43 664 7965892.
 
-Welche Daten wir verarbeiten: Vor- und Nachname, Geschlecht, Alter, Größe, Gewicht, Anschrift, E-Mail-Adresse, Telefonnummer, deine Unterschrift auf dem Beförderungsvertrag sowie die Angaben zu deinem Sprung (Datum, Load, gebuchte Leistung, bezahlter Betrag).
+Welche Daten wir verarbeiten: Vor- und Nachname, Geschlecht, Alter, Größe, Gewicht, Anschrift, E-Mail-Adresse, Telefonnummer, deine Unterschrift auf dem Beförderungsvertrag, ein Foto von dir nach dem Sprung, wenn du eines möchtest, sowie die Angaben zu deinem Sprung (Datum, Load, gebuchte Leistung, bezahlter Betrag).
 
 Wozu wir sie verarbeiten: zur Durchführung und Abrechnung deines Tandemsprungs, also zur Erfüllung des Beförderungsvertrags (Art. 6 Abs. 1 lit. b DSGVO), sowie zur Erfüllung gesetzlicher Aufzeichnungs- und Aufbewahrungspflichten (Art. 6 Abs. 1 lit. c DSGVO). Größe und Gewicht brauchen wir für die Auswahl der passenden Ausrüstung — sie sind eine Sicherheitsangabe, keine Formalität.
+
+Das Foto machen wir für deine Urkunde. Rechtsgrundlage ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO), dir eine Urkunde mit Foto mitzugeben. Willst du kein Foto, sag es uns einfach. Das Foto verwenden wir nur für den Druck der Urkunde und löschen es nach dem Sprungtag.
 
 Wie lange: für die Dauer der gesetzlichen Aufbewahrungsfristen, danach werden die Daten gelöscht. [Aufbewahrungsdauer eintragen, z. B. 7 Jahre.]
 

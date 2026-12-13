@@ -36,6 +36,10 @@
   --chart-1: #137a45;
   --chart-2: #2f5f9e;
   --chart-3: #c2410c;
+  /* The gray stand-in person where a guest photo is still missing. */
+  --placeholder-bg: #e4e8ee;
+  --placeholder-person: #b3bcc8;
+  --placeholder-hair: #8f9aa8;
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
@@ -71,6 +75,9 @@
     --chart-1: #29a062;
     --chart-2: #4f8bf0;
     --chart-3: #e8683a;
+    --placeholder-bg: #262d39;
+    --placeholder-person: #4a5463;
+    --placeholder-hair: #5f6a7a;
   }
 }
 
@@ -842,6 +849,9 @@ col.col-action { width: 140px; }
 /* The guest strip. Read, never edited here, so it is framed like the panels
    below it: the screen's emphasis belongs to the Kassa, where the money is. */
 .guest-strip {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 24px;
   padding: 16px 20px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1922,6 +1932,48 @@ html:has(.save-bar) {
   background: var(--panel-bg);
   border-bottom: 1px solid var(--border);
   border-radius: 8px 8px 0 0;
+}
+
+/* The guest photo as the Urkunde will print it, left of the facts and exactly
+   as tall as they are: the column stretches to the facts' height, and the
+   frame takes what the button leaves. The facts stand 161px tall at 1920
+   wide, so 156px makes that frame 4:3, the shape the phone takes. */
+.guest-photo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 156px;
+}
+
+/* Its content is absolutely placed so the photo never makes the row taller. */
+.guest-photo-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--placeholder-bg);
+}
+
+.guest-photo-frame > img,
+.guest-photo-frame > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Contain, not cover: staff see the whole picture the Urkunde will print. */
+.guest-photo-frame > img {
+  object-fit: contain;
+}
+
+.guest-photo-placeholder .person {
+  fill: var(--placeholder-person);
+}
+
+.guest-photo-placeholder .hair {
+  fill: var(--placeholder-hair);
 }
 
 /* Speichern sits between the two secondary actions and the delete, not at the

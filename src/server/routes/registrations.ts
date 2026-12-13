@@ -13,8 +13,9 @@ import type { Config } from '../config'
 import { dayIsFrozen, repriceDay, startDay, tablesForDay } from '../dayTables'
 import { today } from '../day'
 import { refreshVoucherFlag, refreshVoucherFlags } from '../voucherFlag'
+import { deletePhotoFile } from '../photos'
 
-function safeNamePart(s: string): string {
+export function safeNamePart(s: string): string {
   return s.trim().replace(/[\\/:*?"<>|]/g, '')
 }
 
@@ -49,7 +50,8 @@ export function registerRegistrationRoutes(
   sse: SseHub,
   cfgRef: { current: Config },
   contractTemplate: Buffer,
-  notify?: (guestName: string) => void
+  notify?: (guestName: string) => void,
+  photosDir?: string,
 ) {
   app.post('/api/registrations', async (req, reply) => {
     const r = validateGuest(req.body)
@@ -439,11 +441,22 @@ export function registerRegistrationRoutes(
 
   app.delete('/api/registrations/:id', async (req, reply) => {
     const id = (req.params as any).id
+    const photo = db.prepare('SELECT photo_filename FROM registrations WHERE id=?').get(id) as
+      { photo_filename: string | null } | undefined
     const result = db.prepare('DELETE FROM registrations WHERE id=?').run(id)
     if (result.changes === 0) return reply.code(404).send()
 
     // The generated contract PDF is deliberately left on disk: it is a signed
     // legal document, and removing the row must not destroy the club's record.
+    // The guest photo is not part of that record, so it goes with the row.
+    if (photosDir && photo?.photo_filename) {
+      try {
+        await deletePhotoFile(photosDir, photo.photo_filename)
+      } catch (err) {
+        // The row is already gone; the start-up sweep removes the orphan.
+        req.log.warn({ err, filename: photo.photo_filename }, 'Could not delete the guest photo')
+      }
+    }
 
     sse.broadcast('changed', { id })
     return reply.code(204).send()

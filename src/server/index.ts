@@ -1,4 +1,7 @@
+import path from 'path'
+import os from 'os'
 import Fastify, { FastifyInstance } from 'fastify'
+import { registerPhotoRoutes } from './routes/photos'
 import type { Database } from 'better-sqlite3'
 import { SseHub } from './sse'
 import { registerRegistrationRoutes } from './routes/registrations'
@@ -40,6 +43,8 @@ export function buildServer(
   now?: () => Date,
   // Tests swap in a mailer that records instead of sending.
   mailer: MailerFactory = createMailer,
+  // Where the guests' photos live; main.ts passes a folder beside the database.
+  photosDir: string = path.join(os.tmpdir(), 'tandem-fotos'),
 ): FastifyInstance {
   const app = Fastify({ bodyLimit: 5 * 1024 * 1024 }) // signatures
   const sse = new SseHub()
@@ -47,8 +52,9 @@ export function buildServer(
   // Unlike /api/contract (registered in main.ts) this lives here, so the tests
   // that build a server without main.ts can reach it.
   app.get('/api/privacy', async () => ({ text: cfgRef.current.privacyText }))
-  registerRegistrationRoutes(app, db, sse, cfgRef, contractTemplate, notify)
-  registerUrkundeRoutes(app, db, urkundeTemplate)
+  registerRegistrationRoutes(app, db, sse, cfgRef, contractTemplate, notify, photosDir)
+  registerPhotoRoutes(app, db, sse, photosDir)
+  registerUrkundeRoutes(app, db, urkundeTemplate, photosDir)
   registerStammdatenRoutes(app, db)
   registerExportRoutes(app, db, cfgRef, sse)
   registerDayManagerRoutes(app, db)

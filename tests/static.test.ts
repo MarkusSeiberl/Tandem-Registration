@@ -27,7 +27,7 @@ async function writeApp(webRoot: string, name: string, html: string) {
 
 // The packaged exe registers the routes on an empty temp folder and only
 // extracts the embedded frontends once the port is bound (main.ts). A fresh
-// %TEMP% must not leave /guest and /manifest unrouted.
+// %TEMP% must not leave /guest, /manifest and /foto unrouted.
 test('serves frontends extracted after registration into an empty web root', async () => {
   const webRoot = await makeTmpDir()
   const app = Fastify()
@@ -36,6 +36,7 @@ test('serves frontends extracted after registration into an empty web root', asy
 
   await writeApp(webRoot, 'guest', '<p>guest</p>')
   await writeApp(webRoot, 'manifest', '<p>manifest</p>')
+  await writeApp(webRoot, 'foto', '<p>foto</p>')
 
   const guest = await app.inject({ method: 'GET', url: '/guest/' })
   expect(guest.statusCode).toBe(200)
@@ -45,6 +46,10 @@ test('serves frontends extracted after registration into an empty web root', asy
   expect(manifest.statusCode).toBe(200)
   expect(manifest.body).toContain('manifest')
 
+  const foto = await app.inject({ method: 'GET', url: '/foto/' })
+  expect(foto.statusCode).toBe(200)
+  expect(foto.body).toContain('foto')
+
   await app.close()
 })
 
@@ -52,11 +57,13 @@ test('serves frontends that are already built at registration', async () => {
   const webRoot = await makeTmpDir()
   await writeApp(webRoot, 'guest', '<p>guest</p>')
   await writeApp(webRoot, 'manifest', '<p>manifest</p>')
+  await writeApp(webRoot, 'foto', '<p>foto</p>')
   const app = Fastify()
   registerStatic(app, webRoot)
 
   expect((await app.inject({ method: 'GET', url: '/guest/' })).statusCode).toBe(200)
   expect((await app.inject({ method: 'GET', url: '/manifest/' })).statusCode).toBe(200)
+  expect((await app.inject({ method: 'GET', url: '/foto/' })).statusCode).toBe(200)
 
   await app.close()
 })

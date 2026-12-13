@@ -5,6 +5,7 @@ import Detail from './Detail'
 import * as api from './api'
 import type { Registration } from './api'
 import { today } from './date'
+import { fireChangedEvent } from './setupTests'
 
 vi.mock('./api', () => ({
   patch: vi.fn(),
@@ -17,6 +18,9 @@ vi.mock('./api', () => ({
   getApiBase: vi.fn(() => ''),
   checkVoucher: vi.fn(),
   dayTables: vi.fn(),
+  photoUrl: vi.fn((id: number, version: string) => `/api/registrations/${id}/photo.jpg?v=${version}`),
+  list: vi.fn(),
+  removePhoto: vi.fn(),
 }))
 
 const PRICES = {
@@ -44,6 +48,7 @@ function makeRegistration(overrides: Partial<Registration> = {}): Registration {
     email: 'anna@example.com',
     phone: '0664 1234567',
     contract_pdf_filename: null,
+    photo_filename: null,
     accepted_terms: 1,
     tandem_master_id: null,
     load_number: null,
@@ -97,6 +102,7 @@ describe('Detail', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(api.masters).mockResolvedValue([])
+    vi.mocked(api.list).mockResolvedValue([])
     vi.mocked(api.flyers).mockResolvedValue([{ id: 7, name: 'Peter' }])
     // The screen prices from the day the jump belongs to, not from the settings.
     vi.mocked(api.dayTables).mockResolvedValue({
@@ -494,6 +500,120 @@ describe('Detail', () => {
     const bar = within(document.querySelector('.save-bar') as HTMLElement)
     expect(await bar.findByText('Löschen fehlgeschlagen')).toBeInTheDocument()
     expect(onBack).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('shows a placeholder person when the guest has no photo', async () => {
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    expect(screen.getByRole('img', { name: 'Kein Foto' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Foto entfernen' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['male', 'male'],
+    ['female', 'female'],
+    ['diverse', 'diverse'],
+    [null, 'diverse'],
+  ] as const)('a guest of gender %s gets the %s placeholder', async (gender, silhouette) => {
+    renderDetail(makeRegistration({ gender }))
+    await screen.findByText('Zu kassieren')
+
+    expect(screen.getByRole('img', { name: 'Kein Foto' })).toHaveAttribute('data-silhouette', silhouette)
+  })
+
+  it('shows the photo when there is one', async () => {
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    const img = screen.getByRole('img', { name: 'Foto von Anna Muster' })
+    expect(img.getAttribute('src')).toBe('/api/registrations/1/photo.jpg?v=p1.jpg')
+    expect(screen.queryByRole('img', { name: 'Kein Foto' })).not.toBeInTheDocument()
+  })
+
+  it('follows a row whose photo changed', async () => {
+    const { rerender } = render(
+      <Detail registration={makeRegistration({ photo_filename: 'p1.jpg' })} onBack={vi.fn()} onSaved={vi.fn()} />)
+    await screen.findByText('Zu kassieren')
+
+    rerender(
+      <Detail registration={makeRegistration({ photo_filename: 'p2.jpg' })} onBack={vi.fn()} onSaved={vi.fn()} />)
+
+    expect(screen.getByRole('img', { name: 'Foto von Anna Muster' }).getAttribute('src'))
+      .toBe('/api/registrations/1/photo.jpg?v=p2.jpg')
+  })
+
+  it('shows a photo taken meanwhile and keeps unsaved edits', async () => {
+    const user = userEvent.setup()
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+    await user.selectOptions(screen.getByLabelText('Zahlungsart'), 'cash')
+    vi.mocked(api.list).mockResolvedValue([
+      makeRegistration({ id: 2, photo_filename: 'other.jpg' }),
+      makeRegistration({ photo_filename: 'p2.jpg' }),
+    ])
+
+    act(() => fireChangedEvent())
+
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: 'Foto von Anna Muster' }).getAttribute('src'))
+        .toBe('/api/registrations/1/photo.jpg?v=p2.jpg'))
+    expect(api.list).toHaveBeenCalledWith('2026-07-09')
+    expect(screen.getByLabelText('Zahlungsart')).toHaveValue('cash')
+  })
+
+  it('shows Kein Foto when the photo was removed meanwhile', async () => {
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+    vi.mocked(api.list).mockResolvedValue([makeRegistration({ photo_filename: null })])
+
+    act(() => fireChangedEvent())
+
+    expect(await screen.findByRole('img', { name: 'Kein Foto' })).toBeInTheDocument()
+  })
+
+  it('removes the photo after confirmation', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.mocked(api.removePhoto).mockResolvedValue(undefined)
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.click(screen.getByRole('button', { name: 'Foto entfernen' }))
+
+    expect(confirm).toHaveBeenCalledWith('Foto von Anna Muster entfernen?')
+    expect(api.removePhoto).toHaveBeenCalledWith(1)
+    expect(await screen.findByRole('img', { name: 'Kein Foto' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Foto von Anna Muster' })).not.toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('keeps the photo when removal is not confirmed', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.click(screen.getByRole('button', { name: 'Foto entfernen' }))
+
+    expect(api.removePhoto).not.toHaveBeenCalled()
+    expect(screen.getByRole('img', { name: 'Foto von Anna Muster' })).toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
+  it('keeps the photo and reports a failed removal', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.mocked(api.removePhoto).mockRejectedValue(new Error('Foto entfernen fehlgeschlagen'))
+    renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.click(screen.getByRole('button', { name: 'Foto entfernen' }))
+
+    const bar = within(document.querySelector('.save-bar') as HTMLElement)
+    expect(await bar.findByText('Foto entfernen fehlgeschlagen')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Foto von Anna Muster' })).toBeInTheDocument()
     confirm.mockRestore()
   })
 

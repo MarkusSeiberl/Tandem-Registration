@@ -59,7 +59,7 @@ const registration = (): api.Registration => ({
   id: 1, first_name: 'Anna', last_name: 'Muster', gender: 'female', age: 30,
   height_cm: 170, weight_kg: 70, street: 'Hauptstraße 1', postal_code: '5020',
   city: 'Salzburg', email: 'anna@example.com', phone: '0664 1234567',
-  contract_pdf_filename: null, accepted_terms: 1, tandem_master_id: null,
+  contract_pdf_filename: null, photo_filename: null, accepted_terms: 1, tandem_master_id: null,
   load_number: null, price: null, payment_method: null, voucher_payment_method: null,
   voucher_number: null, voucher_service: null, voucher_topup: 0, voucher_amount: null,
   extra_booking: null, weight_surcharge: 'none', price_override: 0, camera_flyer_id: null,

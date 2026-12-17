@@ -220,19 +220,21 @@ function TextEditor({
 // pays out live on the Tarife screen.
 type Form = Pick<
   SettingsType,
-  'exportDir' | 'jumpLocation' | 'backupDir' | 'contractText' | 'privacyText' | 'voucherListPath'
+  'exportDir' | 'jumpLocation' | 'backupDir' | 'contractText' | 'privacyText' | 'voucherListPath' |
+  'manifestLayout'
 >
 type FormKey = keyof Form
 
 // In the order the screen shows them, so Verwerfen can go back to the first
 // change the operator would find reading down the page.
 const FORM_KEYS: FormKey[] = [
-  'exportDir', 'backupDir', 'voucherListPath', 'jumpLocation', 'privacyText', 'contractText',
+  'exportDir', 'backupDir', 'voucherListPath', 'jumpLocation', 'manifestLayout', 'privacyText',
+  'contractText',
 ]
 
 const EMPTY_FORM: Form = {
   exportDir: '', jumpLocation: '', backupDir: '', contractText: '', privacyText: '',
-  voucherListPath: '',
+  voucherListPath: '', manifestLayout: 'table',
 }
 
 type TextKey = 'privacyText' | 'contractText'
@@ -268,6 +270,7 @@ const formOf = (cfg: Form): Form => ({
   contractText: cfg.contractText,
   privacyText: cfg.privacyText,
   voucherListPath: cfg.voucherListPath,
+  manifestLayout: cfg.manifestLayout,
 })
 
 interface SettingsProps {
@@ -289,7 +292,9 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
   // stand under that text and not only in the save bar.
   const [emptyText, setEmptyText] = useState<TextKey | null>(null)
   const [saved, setSaved] = useState(false)
-  const fieldRefs = useRef(new Map<FormKey, HTMLInputElement | HTMLTextAreaElement>())
+  const fieldRefs = useRef(
+    new Map<FormKey, HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(),
+  )
 
   const [backingUp, setBackingUp] = useState(false)
   const [backupMessage, setBackupMessage] = useState<string | null>(null)
@@ -310,6 +315,7 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
   const textIds = useId()
   const locationId = useId()
   const backupId = useId()
+  const layoutId = useId()
 
   function applySettings(cfg: Form) {
     const next = formOf(cfg)
@@ -355,7 +361,7 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
   // Leaving the screen leaves nothing unsaved behind it.
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
 
-  function edit(key: FormKey, value: string) {
+  function edit<K extends FormKey>(key: K, value: Form[K]) {
     setForm((prev) => ({ ...prev, [key]: value }))
     setSaved(false)
     // Whatever the last save said no to is being fixed now.
@@ -379,11 +385,13 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
       const area = fieldRefs.current.get(key)
       if (!area) return
       area.focus()
-      if (match) area.setSelectionRange(match.index, match.index + match[0].length)
+      if (match && 'setSelectionRange' in area) area.setSelectionRange(match.index, match.index + match[0].length)
     })
   }
 
-  const fieldRef = (key: FormKey) => (el: HTMLInputElement | HTMLTextAreaElement | null) => {
+  const fieldRef = (key: FormKey) => (
+    el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null,
+  ) => {
     if (el) fieldRefs.current.set(key, el)
     else fieldRefs.current.delete(key)
   }
@@ -577,6 +585,22 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
                   Ort fehlt. Im Vertrag bleibt er neben der Unterschrift leer.
                 </span>
               )}
+            </div>
+          </section>
+
+          <section className="panel" aria-label="Manifest">
+            <h3 className="panel-title">Manifest</h3>
+            <div className="field">
+              <label htmlFor={layoutId}>Layout der Manifest-Liste</label>
+              <select
+                id={layoutId}
+                ref={fieldRef('manifestLayout')}
+                value={form.manifestLayout}
+                onChange={(e) => edit('manifestLayout', e.target.value as Form['manifestLayout'])}
+              >
+                <option value="table">Tabelle</option>
+                <option value="cards">Karten</option>
+              </select>
             </div>
           </section>
 

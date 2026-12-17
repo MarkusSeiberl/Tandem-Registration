@@ -29,11 +29,18 @@ type PrefillRow = PricedFields & {
 export async function prefillVoucherService(db: Database, cfg: Config, id: number): Promise<boolean> {
   const path = cfg.voucherListPath?.trim()
   if (!path) return false
-  const row = db.prepare('SELECT * FROM registrations WHERE id=?').get(id) as PrefillRow | undefined
-  if (!row || row.payment_method !== 'voucher' || !row.voucher_number?.trim() ||
-      row.voucher_service != null || row.paid_at) return false
+  // A cheap first look, so a row that cannot be filled does not wait for the
+  // list at all.
+  if (!readFillable(db, id)) return false
+  const list = await loadVoucherList(path)
 
-  const { status, entry } = lookupVoucher(await loadVoucherList(path), row.voucher_number)
+  // Another device may have collected the row, or changed its booking, while
+  // the list was loading. So the row is read again and written from that read
+  // with nothing awaited in between (better-sqlite3 is synchronous), and the
+  // UPDATE itself refuses a row that got a service or was collected meanwhile.
+  const row = readFillable(db, id)
+  if (!row) return false
+  const { status, entry } = lookupVoucher(list, row.voucher_number)
   if (!entry || entry.service === null || entry.isAddOn) return false
 
   // A rejected voucher takes nothing off the bill, so raising the booking to
@@ -52,9 +59,19 @@ export async function prefillVoucherService(db: Database, cfg: Config, id: numbe
     ? undefined
     : computePrice({ ...row, ...filled, voucher_check_status: status }, tablesForDay(db, row.jump_date, cfg).prices)
 
-  db.prepare(`UPDATE registrations
+  const info = db.prepare(`UPDATE registrations
     SET voucher_service=@voucher_service, extra_booking=@extra_booking, voucher_amount=@voucher_amount,
-      price=COALESCE(@price, price) WHERE id=@id`)
+      price=COALESCE(@price, price)
+    WHERE id=@id AND voucher_service IS NULL AND paid_at IS NULL`)
     .run({ id, ...filled, price: price ?? null })
-  return true
+  return info.changes > 0
+}
+
+// The row, if it is one the prefill may fill: paid by voucher with a number,
+// no service chosen yet and nothing collected.
+function readFillable(db: Database, id: number): (PrefillRow & { voucher_number: string }) | null {
+  const row = db.prepare('SELECT * FROM registrations WHERE id=?').get(id) as PrefillRow | undefined
+  if (!row || row.payment_method !== 'voucher' || !row.voucher_number?.trim() ||
+      row.voucher_service != null || row.paid_at) return null
+  return { ...row, voucher_number: row.voucher_number }
 }

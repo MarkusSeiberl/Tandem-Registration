@@ -2,6 +2,7 @@ import { test, expect } from 'vitest'
 import { testServer } from './helpers/testServer'
 import { writeVoucherFile } from './helpers/voucherFile'
 import { clearVoucherListCache } from '../src/server/voucherList'
+import { prefillVoucherService } from '../src/server/voucherPrefill'
 import { computePrice } from '../src/server/pricing'
 import { tablesForDay } from '../src/server/dayTables'
 
@@ -105,11 +106,55 @@ test('a corrected number keeps the first service', async () => {
 })
 
 test('a collected row is not filled', async () => {
+  const { app, cfgRef } = await setup()
+  const listPath = cfgRef.current.voucherListPath
+  // Registered with a voucher while the list cannot be read, so the row is a
+  // voucher row with no service when it is collected.
+  cfgRef.current.voucherListPath = 'C:/does/not/exist.xlsx'
+  const id = await register(app, '26-001')
+  await patch(app, id, { paid: true })
+  cfgRef.current.voucherListPath = listPath
+  await patch(app, id, { voucher_number: '26-002' })
+  expect((await row(app, id)).voucher_service).toBeNull()
+  await app.close()
+})
+
+test('a row collected while the list loads is not filled', async () => {
+  const { app, db, cfgRef } = await setup()
+  const listPath = cfgRef.current.voucherListPath
+  cfgRef.current.voucherListPath = 'C:/does/not/exist.xlsx'
+  const id = await register(app, '26-001')
+  cfgRef.current.voucherListPath = listPath
+  const before = await row(app, id)
+  // Another device collects the row while the prefill waits for the list.
+  const pending = prefillVoucherService(db, cfgRef.current, id)
+  db.prepare("UPDATE registrations SET paid_at='2026-07-09T12:00:00.000Z' WHERE id=?").run(id)
+  expect(await pending).toBe(false)
+  const r = await row(app, id)
+  expect(r.voucher_service).toBeNull()
+  expect(r.price).toBe(before.price)
+  await app.close()
+})
+
+test('a manual price is kept', async () => {
   const { app } = await setup()
   const id = await register(app)
-  await patch(app, id, { paid: true })
+  await patch(app, id, { price: 123 })
   await patch(app, id, { payment_method: 'voucher', voucher_number: '26-001' })
-  expect((await row(app, id)).voucher_service).toBeNull()
+  const r = await row(app, id)
+  expect(r.voucher_service).toBe('jump_video')
+  expect(r.price).toBe(123)
+  await app.close()
+})
+
+test('an existing voucher amount is kept', async () => {
+  const { app } = await setup()
+  const id = await register(app)
+  await patch(app, id, { payment_method: 'voucher', voucher_amount: 150 })
+  await patch(app, id, { voucher_number: '26-001' })
+  const r = await row(app, id)
+  expect(r.voucher_service).toBe('jump_video')
+  expect(r.voucher_amount).toBe(150)
   await app.close()
 })
 

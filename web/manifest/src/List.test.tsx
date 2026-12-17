@@ -27,6 +27,7 @@ vi.mock('./api', () => ({
   // the cards and is about the table.
   getSettings: vi.fn(() => Promise.resolve({ manifestLayout: 'table' })),
   flyers: vi.fn(() => Promise.resolve([])),
+  checkVoucher: vi.fn(),
 }))
 
 // The day is a prop now — App owns it, so it outlives a trip to another tab.
@@ -1283,6 +1284,54 @@ describe('List', () => {
       expect(screen.getByText('Offen (2)')).toBeInTheDocument()
       expect(screen.queryByRole('table', { name: /^Offen/ })).not.toBeInTheDocument()
       expect(within(paidTable()).getByText('Cara Kurz')).toBeInTheDocument()
+    })
+
+    it("waits for a card's save before collecting the selection", async () => {
+      const user = userEvent.setup()
+      vi.mocked(api.getSettings).mockResolvedValueOnce({ manifestLayout: 'cards' } as api.Settings)
+      vi.mocked(api.masters).mockResolvedValue([{ id: 2, name: 'Gruber' }])
+      const row = makeRow({ id: 1, first_name: 'Anna', last_name: 'Muster', price: 270, payment_method: 'cash' })
+      vi.mocked(api.list).mockResolvedValue([row])
+      let resolve: (r: Registration) => void = () => {}
+      vi.mocked(api.patch).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+      renderList({ date: '2026-07-09' })
+      const anna = await screen.findByRole('article', { name: 'Anna Muster' })
+      await within(anna).findByRole('option', { name: 'Gruber' })
+
+      await user.click(within(anna).getByLabelText('Anna Muster auswählen'))
+      await user.selectOptions(within(anna).getByLabelText('Tandemmaster'), 'Gruber')
+
+      const collect = screen.getByRole('button', { name: /^Kassieren \(/ })
+      expect(collect).toBeDisabled()
+
+      resolve({ ...row, tandem_master_id: 2 })
+      await waitFor(() => expect(collect).toBeEnabled())
+    })
+
+    it('closes the voucher dialog once its row is collected elsewhere', async () => {
+      const user = userEvent.setup()
+      vi.mocked(api.getSettings).mockResolvedValueOnce({ manifestLayout: 'cards' } as api.Settings)
+      vi.mocked(api.checkVoucher).mockResolvedValue({
+        configured: false, readable: false, status: null, number: null, paidAt: null,
+        paidText: null, amount: null, art: null, service: null, isAddOn: false,
+        redeemedAt: null, error: null,
+      })
+      const row = makeRow({
+        id: 1, first_name: 'Anna', last_name: 'Muster', price: 0,
+        payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+      })
+      vi.mocked(api.list).mockResolvedValue([row])
+      renderList({ date: '2026-07-09' })
+      const anna = await screen.findByRole('article', { name: 'Anna Muster' })
+      await waitFor(() => expect(within(anna).getByRole('button', { name: 'Gutschein…' })).toBeEnabled())
+
+      await user.click(within(anna).getByRole('button', { name: 'Gutschein…' }))
+      expect(within(screen.getByRole('dialog')).getByLabelText('Gutschein-Nr.')).toHaveValue('26-001')
+
+      vi.mocked(api.list).mockResolvedValue([{ ...row, paid_at: '2026-07-09T12:00:00.000Z' }])
+      fireChangedEvent()
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
 
     it('keeps the table when settings cannot be read', async () => {

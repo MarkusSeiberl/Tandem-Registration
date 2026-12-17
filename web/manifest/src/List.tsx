@@ -15,6 +15,8 @@ import CollectDialog from './CollectDialog'
 import DayCloseDialog from './dayClose/DayCloseDialog'
 import SelectionBar from './SelectionBar'
 import OpenCards from './OpenCards'
+import VoucherDialog from './VoucherDialog'
+import { useRowSaver } from './useRowSaver'
 
 export interface ListProps {
   onSelect: (registration: Registration) => void
@@ -207,6 +209,11 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   const [collecting, setCollecting] = useState(false)
   // The Tagesabschluss dialog stands over the list while this is true.
   const [closingOpen, setClosingOpen] = useState(false)
+  // The row whose voucher dialog stands over the cards; null while it is closed.
+  const [voucherRowId, setVoucherRowId] = useState<number | null>(null)
+  // One saver for the cards and the voucher dialog: it keeps each row's saves
+  // in order, whichever of the two sent them.
+  const saver = useRowSaver((updated) => setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r))))
   const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set())
   // What the open dialog is about to collect: the checked rows ('selection'),
   // or the single row whose Kassieren button was pressed (its id). null while
@@ -361,6 +368,17 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   // in the collected table stay untouched — the dialog says so rather than
   // passing over them in silence.
   const selectedOpenRows = openRows.filter((r) => checkedIds.has(r.id))
+  // Never collect a row whose last change from a card is still on the way.
+  const selectionSaving = selectedOpenRows.some((r) => saver.pending(r.id))
+  // Read out of the open rows on every render, so the dialog shows each save.
+  // It closes once the row is collected (here or on another tablet), or once it
+  // no longer pays by voucher with nothing on the way that would change that.
+  const voucherRow = openRows.find((r) => r.id === voucherRowId)
+  const voucherDialogRow =
+    voucherRow && (voucherRow.payment_method === 'voucher' || saver.pending(voucherRow.id))
+      ? voucherRow
+      : undefined
+  if (voucherRowId !== null && voucherDialogRow === undefined) setVoucherRowId(null)
   const selectedPaidCount = paidRows.filter((r) => checkedIds.has(r.id)).length
   // A row's own Kassieren is the same action on one row: same dialog, same
   // write rule, so a single tandem's Zahlungsart is asked for instead of
@@ -674,6 +692,17 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
         />
       )}
 
+      {voucherDialogRow && (
+        <VoucherDialog
+          key={voucherDialogRow.id}
+          row={voucherDialogRow}
+          prices={day?.prices ?? null}
+          save={(fields) => saver.save(voucherDialogRow.id, fields)}
+          onClose={() => setVoucherRowId(null)}
+          error={saver.error(voucherDialogRow.id)}
+        />
+      )}
+
       {closingOpen && (
         <DayCloseDialog
           date={date}
@@ -700,7 +729,7 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
           <SelectionBar
             selectedCount={checkedIds.size}
             openCount={selectedOpenRows.length}
-            busy={collecting || deleting}
+            busy={collecting || deleting || selectionSaving}
             onCollect={() => startCollect('selection')}
             onDelete={() => { void handleDelete() }}
             onClear={handleClearSelection}
@@ -717,9 +746,8 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
               onToggleChecked={toggleChecked}
               onSelect={onSelect}
               onCollect={(row) => startCollect(row.id)}
-              onSaved={(updated) => setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))}
-              // No voucher dialog for the cards yet; the button does nothing.
-              onOpenVoucher={() => {}}
+              onOpenVoucher={(row) => setVoucherRowId(row.id)}
+              saver={saver}
               busy={collecting || deleting}
             />
           ) : (

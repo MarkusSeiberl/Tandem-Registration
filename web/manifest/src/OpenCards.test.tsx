@@ -5,6 +5,7 @@ import OpenCards from './OpenCards'
 import type { OpenCardsProps } from './OpenCards'
 import * as api from './api'
 import type { Registration } from './api'
+import { useRowSaver } from './useRowSaver'
 
 vi.mock('./api', () => ({
   list: vi.fn(),
@@ -68,8 +69,16 @@ function makeRow(overrides: Partial<Registration> = {}): Registration {
   }
 }
 
-function renderCards(rows: Registration[], overrides: Partial<OpenCardsProps> = {}) {
-  const props: OpenCardsProps = {
+// List owns the saver and hands it down; the test stands in for List.
+type CardsTestProps = Omit<OpenCardsProps, 'saver'> & { onSaved: (r: Registration) => void }
+
+function CardsWithSaver({ onSaved, ...props }: CardsTestProps) {
+  const saver = useRowSaver(onSaved)
+  return <OpenCards {...props} saver={saver} />
+}
+
+function renderCards(rows: Registration[], overrides: Partial<CardsTestProps> = {}) {
+  const props: CardsTestProps = {
     rows,
     allRows: rows,
     date: '2026-07-09',
@@ -85,11 +94,11 @@ function renderCards(rows: Registration[], overrides: Partial<OpenCardsProps> = 
     busy: false,
     ...overrides,
   }
-  const utils = render(<OpenCards {...props} />)
+  const utils = render(<CardsWithSaver {...props} />)
   return {
     ...utils,
     props,
-    rerenderWith: (next: Partial<OpenCardsProps>) => utils.rerender(<OpenCards {...props} {...next} />),
+    rerenderWith: (next: Partial<CardsTestProps>) => utils.rerender(<CardsWithSaver {...props} {...next} />),
   }
 }
 
@@ -336,6 +345,28 @@ describe('OpenCards', () => {
       expect(field(label)).toBeDisabled()
     }
     expect(within(card()).getByRole('button', { name: 'Gutschein…' })).toBeDisabled()
+  })
+
+  it('flags a service that differs from the club list', () => {
+    renderCards([makeRow({
+      payment_method: 'voucher', voucher_number: '26-001',
+      voucher_service: 'jump', voucher_list_service: 'jump_video',
+    })])
+
+    const flag = within(card()).getByLabelText('Laut Liste: Sprung+Video')
+    expect(flag).toHaveTextContent('⚠')
+    expect(flag).toHaveAttribute('title', 'Laut Liste: Sprung+Video')
+    expect(card()).toHaveClass('voucher-flagged')
+  })
+
+  it('no flag for a matching service', () => {
+    renderCards([makeRow({
+      payment_method: 'voucher', voucher_number: '26-001',
+      voucher_service: 'jump_video', voucher_list_service: 'jump_video', extra_booking: 'video',
+    })])
+
+    expect(within(card()).queryByText('⚠')).not.toBeInTheDocument()
+    expect(card()).not.toHaveClass('voucher-flagged')
   })
 
   it('marks a missing flyer and a surcharge that disagrees with the weight', () => {

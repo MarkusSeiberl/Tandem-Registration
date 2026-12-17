@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import type {
-  ExtraBooking, ManifestPatch, PaymentMethod, Prices, Registration, StammdatenItem, VoucherService,
+  ExtraBooking, PaymentMethod, Prices, Registration, StammdatenItem, VoucherService,
   WeightSurcharge,
 } from './api'
 import CrewSelect from './CrewSelect'
 import {
   EXTRA_BOOKINGS, PAYMENT_METHODS, VOUCHER_SERVICES, WEIGHT_SURCHARGES, paymentLabel,
+  voucherServiceLabel,
 } from './labels'
 import { formatEuro, surchargeForWeight } from './pricing'
 import {
-  cameraFlyerAllowed, changedFields, dueOf, editOf, patchOf, showsVoucher, storedVerdict,
-  withVoucherService,
+  cameraFlyerAllowed, editOf, fieldsToSave, showsVoucher, storedVerdict, withVoucherService,
 } from './rowRules'
 import type { RowEdit } from './rowRules'
 import type { RowSaver } from './useRowSaver'
@@ -40,6 +40,23 @@ function surchargeHint(weightKg: number, fromWeight: WeightSurcharge): string {
       ? 'kein Zuschlag fällig.'
       : `Zuschlag ${fromWeight === 'over_90' ? 'ab 90 kg' : 'ab 100 kg'} wäre fällig.`
   }`
+}
+
+// Why the card carries a ⚠: the club's list rejects the voucher, or it names a
+// different service than the row says the voucher covers. Not for a price
+// difference: nearly every voucher bought before the last price rise has one.
+function voucherFlags(row: Registration): string[] {
+  const flags: string[] = []
+  if (row.voucher_check_status) {
+    flags.push(voucherWarningText(row.voucher_check_status, row.voucher_check_detail))
+  }
+  if (
+    row.payment_method === 'voucher' && row.voucher_list_service && row.voucher_service &&
+    row.voucher_list_service !== row.voucher_service
+  ) {
+    flags.push(`Laut Liste: ${voucherServiceLabel(row.voucher_list_service)}`)
+  }
+  return flags
 }
 
 // One open tandem, edited where it stands: every pick is saved at once.
@@ -75,19 +92,13 @@ export default function OpenCard({
   const surchargeDeviates = shown.weightSurcharge !== surchargeFromWeight
   const voucher = showsVoucher(shown)
   const error = saver.error(row.id)
+  const flag = voucherFlags(row).join(' ')
 
   // Sends what the change touches, built by the same rules as the detail
   // screen's Speichern.
   function save(after: RowEdit) {
     if (!prices) return
-    const verdict = storedVerdict(row)
-    const diff = changedFields(
-      patchOf(shown, dueOf(shown, verdict, prices)),
-      patchOf(after, dueOf(after, verdict, prices)),
-    )
-    const fields = Object.fromEntries(
-      Object.entries(diff).filter(([, value]) => value !== undefined),
-    ) as ManifestPatch
+    const fields = fieldsToSave(shown, after, storedVerdict(row), prices)
     if (Object.keys(fields).length === 0) return
     setPicked(after)
     void saver.save(row.id, fields)
@@ -117,7 +128,7 @@ export default function OpenCard({
 
   return (
     <article
-      className={row.voucher_check_status ? 'open-card voucher-flagged' : 'open-card'}
+      className={flag ? 'open-card voucher-flagged' : 'open-card'}
       aria-label={name}
     >
       <input
@@ -141,12 +152,8 @@ export default function OpenCard({
         />
       </label>
       <div className="open-card-guest">
-        {row.voucher_check_status && (
-          <span
-            className="voucher-flag"
-            title={voucherWarningText(row.voucher_check_status, row.voucher_check_detail)}
-            aria-label={voucherWarningText(row.voucher_check_status, row.voucher_check_detail)}
-          >
+        {flag && (
+          <span className="voucher-flag" title={flag} aria-label={flag}>
             ⚠
           </span>
         )}

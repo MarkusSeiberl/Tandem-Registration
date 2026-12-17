@@ -3,7 +3,7 @@ import type { Prices, Registration, StammdatenItem } from './api'
 import { crewOfDay } from './CrewSelect'
 import { today } from './date'
 import OpenCard from './OpenCard'
-import { useRowSaver } from './useRowSaver'
+import type { RowSaver } from './useRowSaver'
 
 export interface OpenCardsProps {
   rows: Registration[]              // open rows, already sorted as today
@@ -13,7 +13,8 @@ export interface OpenCardsProps {
   checkedIds: Set<number>; onToggleChecked: (id: number) => void
   onSelect: (r: Registration) => void
   onCollect: (r: Registration) => void
-  onSaved: (r: Registration) => void
+  // List's one saver: a row's card and voucher dialog saves share its queue.
+  saver: RowSaver
   onOpenVoucher: (r: Registration) => void   // the voucher dialog for this row
   busy: boolean
 }
@@ -22,10 +23,8 @@ export interface OpenCardsProps {
 // read-only table when the layout setting asks for it.
 export default function OpenCards({
   rows, allRows, date, prices, masters, flyers, checkedIds, onToggleChecked, onSelect,
-  onCollect, onSaved, onOpenVoucher, busy,
+  onCollect, onOpenVoucher, saver, busy,
 }: OpenCardsProps) {
-  // One saver for the whole list: it keeps each row's saves in order.
-  const saver = useRowSaver(onSaved)
   const masterDayIds = useMemo(() => crewOfDay(allRows, 'tandem_master_id'), [allRows])
   const flyerDayIds = useMemo(() => crewOfDay(allRows, 'camera_flyer_id'), [allRows])
   const dayLabel = date === today() ? 'Heute' : 'An diesem Tag'

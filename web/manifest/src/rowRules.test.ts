@@ -180,6 +180,9 @@ describe('rowRules', () => {
       redeemedAt: null, error: null,
     }
     expect(amountFromCheck(check, 200)).toBe(355)
+    // A readable list that does not know the number names no amount, and
+    // that is the answer: the previous voucher's amount does not stay.
+    expect(amountFromCheck({ ...check, status: 'not_found', amount: null }, 200)).toBeNull()
     expect(amountFromCheck({ ...check, readable: false, amount: null }, 200)).toBe(200)
     expect(amountFromCheck({ ...check, configured: false, amount: null }, 200)).toBe(200)
     expect(amountFromCheck(null, 200)).toBe(200)

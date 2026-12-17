@@ -55,7 +55,7 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
   const check = useVoucherCheck(voucherNumber, true)
   // As on the detail screen: no number, no amount. A check that comes back
   // brings the amount the club's list names, and the next save carries it; one
-  // that fails, names none or is still out leaves the amount alone.
+  // that could not read the list or is still out leaves the amount alone.
   const shown: RowEdit = {
     ...base,
     voucherNumber,

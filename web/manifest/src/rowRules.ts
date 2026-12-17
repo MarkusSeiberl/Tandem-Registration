@@ -187,10 +187,11 @@ export function verdictOf(
           : numberAsSaved ? row.voucher_check_status : null
 }
 
-// The voucher amount once a check is back. Only a list that is switched on and
-// could be read names an amount; an answer without one (list locked, feature
-// off, number not on it) leaves the amount as it is, or a top-up already
-// charged against it would be repriced away.
+// The voucher amount once a check is back. A list that is switched on and
+// could be read has the last word, also when it names no amount (number not on
+// it): the previous voucher's amount must not price this one. A check that
+// could not read the list, or a list switched off, leaves the amount as it is,
+// or a top-up already charged against it would be repriced away.
 export function amountFromCheck(check: VoucherCheck | null, current: number | null): number | null {
-  return check && check.configured && check.readable && check.amount != null ? check.amount : current
+  return check && check.configured && check.readable ? check.amount : current
 }

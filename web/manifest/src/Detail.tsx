@@ -180,8 +180,8 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
   const voucherCheck = useVoucherCheck(voucherNumber, showVoucherNumber)
   // No number, no amount. A check that comes back brings the amount the club's
-  // list names; one that fails, names none or is still out leaves the amount
-  // alone.
+  // list names; one that could not read the list or is still out leaves the
+  // amount alone.
   useEffect(() => {
     if (!showVoucherNumber || voucherNumber.trim().length === 0) setVoucherAmount(null)
   }, [voucherNumber, showVoucherNumber])

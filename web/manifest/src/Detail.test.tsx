@@ -1241,6 +1241,28 @@ describe('Detail — money state and safeguards', () => {
     expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ voucher_amount: 200 })
   })
 
+  it('clears the voucher amount for a number the list does not know', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.list).mockResolvedValue([])
+    vi.mocked(api.checkVoucher).mockResolvedValue({
+      ...CANCELLED_CHECK, number: '26-001', status: 'not_found', paidText: null,
+      amount: null, art: null, service: null,
+    })
+    renderDetail(makeRegistration({
+      payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+      voucher_amount: 200,
+    }))
+    await screen.findByText('Zu kassieren')
+    await waitFor(() => expect(api.checkVoucher).toHaveBeenCalledWith('26-001'))
+    // Let the resolved check reach the screen before anything is saved.
+    await act(async () => {})
+
+    await user.type(screen.getByLabelText('Load-Nr.'), '3')
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ voucher_amount: null })
+  })
+
   it('shows the voucher service the server filled in after saving', async () => {
     const user = userEvent.setup()
     // No answer from the list here, so whatever the screen shows afterwards

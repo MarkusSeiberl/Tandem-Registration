@@ -10,9 +10,21 @@ item once it exists, and tick the item when it is merged.
 
 - [ ] **Faster manifest list** – make the manifest page quicker to use: choose
   tandem and video directly in the list row; payment possibly in a dialog
-  instead of the current flow.
+  instead of the current flow. –
+  spec `docs/superpowers/specs/2026-12-17-manifest-liste-direkt-bearbeiten-design.md`
 - [ ] **Manifest for solo jumpers** *(large – break down into smaller items
   before starting)*
+- [ ] **Voucher price difference: one year without it** – a voucher bought
+  within the last year is honoured at today's price with no difference
+  warning; only older vouchers show the "Gutschein damals … Differenz" block.
+  Open: which dates the year is measured between (paid date in the club's
+  list → jump date?), and whether the limit should be a setting.
+- [ ] **Bug: unsaved-changes question asked twice** – leaving the detail
+  screen (Zurück) with unsaved edits asks twice; leaving Tarife or
+  Einstellungen through the Manifest tab does the same. Cause: `setView` in
+  `web/manifest/src/App.tsx` asks, then calls `history.back()`, whose
+  `popstate` handler asks again. Fix: skip the second question once the first
+  was answered; add a test that counts the questions.
 
 ## Done
 

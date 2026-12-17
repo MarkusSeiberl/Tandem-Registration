@@ -1203,6 +1203,29 @@ describe('Detail — money state and safeguards', () => {
     expect(onDirtyChange).not.toHaveBeenCalledWith(true)
   })
 
+  it('shows the voucher service the server filled in after saving', async () => {
+    const user = userEvent.setup()
+    // No answer from the list here, so whatever the screen shows afterwards
+    // came from the saved row and not from a live check.
+    vi.mocked(api.checkVoucher).mockRejectedValue(new Error('offline'))
+    // The server reads the service off the club's list when the number is
+    // saved, raises the booking to match and keeps the amount it was paid.
+    vi.mocked(api.patch).mockImplementation(async (_id, fields) => makeRegistration({
+      ...(fields as Partial<Registration>),
+      voucher_service: 'jump_video', extra_booking: 'video', voucher_amount: 200,
+    }))
+    renderDetail(makeRegistration({ payment_method: 'voucher' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001')
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Gutschein-Leistung/)).toHaveDisplayValue('Sprung+Video')
+    expect(screen.getByLabelText(/Gebuchte Leistung/)).toHaveDisplayValue('Video')
+    expect(screen.queryByText('Ungespeicherte Änderungen')).not.toBeInTheDocument()
+  })
+
   it('says when the prices could not be loaded and loads them again on request', async () => {
     const user = userEvent.setup()
     vi.mocked(api.dayTables).mockRejectedValueOnce(new Error('offline'))

@@ -23,6 +23,10 @@ vi.mock('./api', () => ({
   flyerMails: vi.fn(),
   sendFlyerMail: vi.fn(),
   saveDayClose: vi.fn(),
+  // The table layout unless a test says otherwise: every test below predates
+  // the cards and is about the table.
+  getSettings: vi.fn(() => Promise.resolve({ manifestLayout: 'table' })),
+  flyers: vi.fn(() => Promise.resolve([])),
 }))
 
 // The day is a prop now — App owns it, so it outlives a trip to another tab.
@@ -1254,6 +1258,41 @@ describe('List', () => {
 
       expect(api.patch).toHaveBeenCalledWith(1, { paid: false })
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
+
+  // The editable cards replace the Offen table only; the setting decides.
+  describe('layout setting', () => {
+    const rows = () => [
+      makeRow({ id: 1, first_name: 'Anna', last_name: 'Muster', price: 270 }),
+      makeRow({ id: 2, first_name: 'Ben', last_name: 'Berger', price: 270 }),
+      makeRow({
+        id: 3, first_name: 'Cara', last_name: 'Kurz', price: 270,
+        payment_method: 'cash', paid_at: '2026-07-09T12:00:00.000Z',
+      }),
+    ]
+
+    it('shows cards when the setting says so', async () => {
+      vi.mocked(api.getSettings).mockResolvedValueOnce({ manifestLayout: 'cards' } as api.Settings)
+      vi.mocked(api.list).mockResolvedValue(rows())
+      renderList({ date: '2026-07-09' })
+
+      expect(await screen.findAllByRole('article')).toHaveLength(2)
+      expect(screen.getByRole('article', { name: 'Anna Muster' })).toBeInTheDocument()
+      expect(screen.getByRole('article', { name: 'Ben Berger' })).toBeInTheDocument()
+      expect(screen.getByText('Offen (2)')).toBeInTheDocument()
+      expect(screen.queryByRole('table', { name: /^Offen/ })).not.toBeInTheDocument()
+      expect(within(paidTable()).getByText('Cara Kurz')).toBeInTheDocument()
+    })
+
+    it('keeps the table when settings cannot be read', async () => {
+      vi.mocked(api.getSettings).mockRejectedValueOnce(new Error('offline'))
+      vi.mocked(api.list).mockResolvedValue(rows())
+      renderList({ date: '2026-07-09' })
+
+      expect(await within(openTable()).findByText('Anna Muster')).toBeInTheDocument()
+      await waitFor(() => expect(api.getSettings).toHaveBeenCalled())
+      expect(screen.queryByRole('article')).not.toBeInTheDocument()
     })
   })
 })

@@ -1,0 +1,347 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import OpenCards from './OpenCards'
+import type { OpenCardsProps } from './OpenCards'
+import * as api from './api'
+import type { Registration } from './api'
+
+vi.mock('./api', () => ({
+  list: vi.fn(),
+  masters: vi.fn(),
+  flyers: vi.fn(),
+  getSettings: vi.fn(),
+  patch: vi.fn(),
+  getApiBase: vi.fn(() => ''),
+}))
+
+const patch = vi.mocked(api.patch)
+
+const PRICES = {
+  jump: 270, video: 100, video_photo: 120, weight_over_90: 40, weight_over_100: 60,
+}
+const MASTERS = [{ id: 1, name: 'Huber' }, { id: 2, name: 'Gruber' }]
+const FLYERS = [{ id: 3, name: 'Maier' }, { id: 4, name: 'Lang' }]
+
+function makeRow(overrides: Partial<Registration> = {}): Registration {
+  return {
+    id: 1,
+    first_name: 'Anna',
+    last_name: 'Muster',
+    gender: 'female',
+    age: 30,
+    height_cm: 170,
+    weight_kg: 70,
+    street: 'Hauptstraße 1',
+    postal_code: '5020',
+    city: 'Salzburg',
+    email: 'anna@example.com',
+    phone: '0664 1234567',
+    contract_pdf_filename: null,
+    photo_filename: null,
+    accepted_terms: 1,
+    tandem_master_id: null,
+    load_number: null,
+    price: 270,
+    payment_method: 'cash',
+    voucher_payment_method: null,
+    voucher_number: null,
+    voucher_service: null,
+    voucher_topup: 0,
+    voucher_amount: null,
+    extra_booking: 'none',
+    weight_surcharge: 'none',
+    price_override: 0,
+    camera_flyer_id: null,
+    created_at: '2026-07-09T10:00:00.000Z',
+    jump_date: '2026-07-09',
+    paid_at: null,
+    notes: null,
+    privacy_ack_at: '2026-07-09T09:59:00.000Z',
+    voucher_redeemed_at: null,
+    voucher_redeem_synced_at: null,
+    voucher_check_status: null,
+    voucher_list_service: null,
+    voucher_check_detail: null,
+    voucher_accepted: 0,
+    ...overrides,
+  }
+}
+
+function renderCards(rows: Registration[], overrides: Partial<OpenCardsProps> = {}) {
+  const props: OpenCardsProps = {
+    rows,
+    allRows: rows,
+    date: '2026-07-09',
+    prices: PRICES,
+    masters: MASTERS,
+    flyers: FLYERS,
+    checkedIds: new Set(),
+    onToggleChecked: vi.fn(),
+    onSelect: vi.fn(),
+    onCollect: vi.fn(),
+    onSaved: vi.fn(),
+    onOpenVoucher: vi.fn(),
+    busy: false,
+    ...overrides,
+  }
+  const utils = render(<OpenCards {...props} />)
+  return {
+    ...utils,
+    props,
+    rerenderWith: (next: Partial<OpenCardsProps>) => utils.rerender(<OpenCards {...props} {...next} />),
+  }
+}
+
+const card = (name = 'Anna Muster') => screen.getByRole('article', { name })
+const field = (label: string) => within(card()).getByLabelText(label)
+const collectButton = () => within(card()).getByRole('button', { name: 'Anna Muster kassieren' })
+
+interface Deferred {
+  resolve: (row: Registration) => void
+  reject: (e: unknown) => void
+}
+
+// Leaves every patch call open until the test settles it by hand.
+function deferPatches(): Deferred[] {
+  const calls: Deferred[] = []
+  patch.mockImplementation(() => new Promise<Registration>((resolve, reject) => {
+    calls.push({ resolve, reject })
+  }))
+  return calls
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+  patch.mockReset()
+  patch.mockImplementation(async (id, fields) => makeRow({ id, ...(fields as Partial<Registration>) }))
+})
+
+describe('OpenCards', () => {
+  it('saves a picked tandem master at once', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow()])
+
+    await user.selectOptions(field('Tandemmaster'), 'Gruber')
+
+    expect(patch).toHaveBeenCalledWith(1, { tandem_master_id: 2 })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('lowering the booking sends the flyer with it', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow({ extra_booking: 'video', camera_flyer_id: 3 })])
+
+    await user.selectOptions(field('Leistung'), 'nur Sprung')
+
+    expect(patch).toHaveBeenCalledWith(1, { extra_booking: 'none', camera_flyer_id: null })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('a voucher service raises the booking in the same save', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow({
+      payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
+    })])
+
+    await user.selectOptions(field('Gutschein'), 'Sprung+Video')
+
+    expect(patch).toHaveBeenCalledWith(1, { voucher_service: 'jump_video', extra_booking: 'video' })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('booking then flyer arrive in that order', async () => {
+    const user = userEvent.setup()
+    const calls = deferPatches()
+    const row = makeRow()
+    renderCards([row])
+
+    await user.selectOptions(field('Leistung'), 'Video')
+    await user.selectOptions(field('Kamera'), 'Maier')
+
+    expect(patch).toHaveBeenCalledTimes(1)
+    expect(patch).toHaveBeenLastCalledWith(1, { extra_booking: 'video' })
+
+    await act(async () => { calls[0].resolve({ ...row, extra_booking: 'video' }) })
+    expect(patch).toHaveBeenCalledTimes(2)
+    expect(patch).toHaveBeenLastCalledWith(1, { camera_flyer_id: 3 })
+
+    await act(async () => { calls[1].resolve({ ...row, extra_booking: 'video', camera_flyer_id: 3 }) })
+  })
+
+  it('asks before dropping a voucher', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderCards([makeRow({
+      payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump',
+      extra_booking: 'video', voucher_topup: 1, voucher_amount: 250, voucher_accepted: 1,
+      voucher_payment_method: 'cash', price: 120,
+    })])
+
+    await user.selectOptions(field('Zahlung'), 'Bar')
+
+    expect(confirm).toHaveBeenCalledWith('Gutschein 12345 von Anna Muster entfernen und auf Bar umstellen?')
+    expect(patch).not.toHaveBeenCalled()
+    expect(field('Zahlung')).toHaveValue('voucher')
+
+    confirm.mockReturnValue(true)
+    await user.selectOptions(field('Zahlung'), 'Bar')
+
+    expect(patch).toHaveBeenCalledWith(1, {
+      payment_method: 'cash',
+      voucher_number: null,
+      voucher_service: null,
+      voucher_topup: 0,
+      voucher_amount: null,
+      voucher_accepted: 0,
+      voucher_payment_method: null,
+    })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('no question without a number', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderCards([makeRow({ payment_method: 'voucher' })])
+
+    await user.selectOptions(field('Zahlung'), 'Karte')
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(patch).toHaveBeenCalledWith(1, { payment_method: 'card' })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('picking Gutschein opens the voucher dialog', async () => {
+    const user = userEvent.setup()
+    const row = makeRow()
+    const { props } = renderCards([row])
+
+    await user.selectOptions(field('Zahlung'), 'Gutschein')
+
+    expect(patch).toHaveBeenCalledWith(1, { payment_method: 'voucher' })
+    expect(props.onOpenVoucher).toHaveBeenCalledWith(row)
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('load saves on Enter, not per keystroke', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow()])
+
+    await user.type(field('Load'), '12')
+    expect(patch).not.toHaveBeenCalled()
+
+    await user.keyboard('{Enter}')
+    expect(patch).toHaveBeenCalledWith(1, { load_number: 12 })
+    expect(patch).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('a live refresh keeps a load being typed', async () => {
+    const user = userEvent.setup()
+    const row = makeRow()
+    const { rerenderWith } = renderCards([row])
+
+    await user.click(field('Load'))
+    await user.keyboard('1')
+    const refreshed = [{ ...row, load_number: 4 }]
+    rerenderWith({ rows: refreshed, allRows: refreshed })
+
+    expect(field('Load')).toHaveValue(1)
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('clearing the load sends null', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow({ load_number: 7 })])
+
+    await user.clear(field('Load'))
+    await user.tab()
+
+    expect(patch).toHaveBeenCalledWith(1, { load_number: null })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('a failed save shows its message and the stored value', async () => {
+    const user = userEvent.setup()
+    patch.mockRejectedValue(new Error('Load-Nr. ungültig'))
+    renderCards([makeRow({ load_number: 4 })])
+
+    await user.clear(field('Load'))
+    await user.type(field('Load'), '-1')
+    await user.tab()
+
+    expect(patch).toHaveBeenCalledWith(1, { load_number: -1 })
+    expect(await within(card()).findByRole('alert')).toHaveTextContent('Load-Nr. ungültig')
+    expect(field('Load')).toHaveValue(4)
+  })
+
+  it("Kassieren waits for the row's save", async () => {
+    const user = userEvent.setup()
+    const calls = deferPatches()
+    const row = makeRow()
+    renderCards([row])
+
+    await user.selectOptions(field('Tandemmaster'), 'Gruber')
+    expect(collectButton()).toBeDisabled()
+
+    await act(async () => { calls[0].resolve({ ...row, tandem_master_id: 2 }) })
+    expect(collectButton()).toBeEnabled()
+  })
+
+  it('the name opens the detail screen, the controls do not', async () => {
+    const user = userEvent.setup()
+    const row = makeRow()
+    const { props } = renderCards([row])
+
+    await user.click(within(card()).getByRole('checkbox', { name: 'Anna Muster auswählen' }))
+    await user.selectOptions(field('Tandemmaster'), 'Gruber')
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+    await user.click(collectButton())
+    await user.click(field('Load'))
+    expect(props.onSelect).not.toHaveBeenCalled()
+    expect(props.onToggleChecked).toHaveBeenCalledWith(1)
+    expect(props.onCollect).toHaveBeenCalledWith(row)
+
+    await user.click(within(card()).getByRole('button', { name: 'Anna Muster' }))
+    expect(props.onSelect).toHaveBeenCalledWith(row)
+  })
+
+  it('Kamera is locked without video', () => {
+    renderCards([
+      makeRow({ id: 1, extra_booking: 'none' }),
+      makeRow({ id: 2, first_name: 'Ben', extra_booking: 'video' }),
+    ])
+
+    expect(field('Kamera')).toBeDisabled()
+    expect(within(card('Ben Muster')).getByLabelText('Kamera')).toBeEnabled()
+  })
+
+  it('Gutschein is locked unless paying by voucher', () => {
+    renderCards([
+      makeRow({ id: 1, payment_method: 'cash' }),
+      makeRow({ id: 2, first_name: 'Ben', payment_method: 'voucher' }),
+    ])
+
+    expect(field('Gutschein')).toBeDisabled()
+    expect(within(card()).getByRole('button', { name: 'Gutschein…' })).toBeDisabled()
+    const ben = card('Ben Muster')
+    expect(within(ben).getByLabelText('Gutschein')).toBeEnabled()
+    expect(within(ben).getByRole('button', { name: 'Gutschein…' })).toBeEnabled()
+  })
+
+  it('locks the fields until the prices are in', () => {
+    renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })], { prices: null })
+
+    for (const label of ['Load', 'Tandemmaster', 'Leistung', 'Kamera', 'Zuschlag', 'Zahlung', 'Gutschein']) {
+      expect(field(label)).toBeDisabled()
+    }
+    expect(within(card()).getByRole('button', { name: 'Gutschein…' })).toBeDisabled()
+  })
+
+  it('marks a missing flyer and a surcharge that disagrees with the weight', () => {
+    renderCards([makeRow({ extra_booking: 'video', weight_kg: 95, weight_surcharge: 'none' })])
+
+    expect(field('Kamera').closest('.warn')).toHaveAttribute('title', 'Video gebucht — noch kein Kameraflieger.')
+    expect(field('Zuschlag').closest('.warn')).toHaveAttribute('title', '95 kg — Zuschlag ab 90 kg wäre fällig.')
+  })
+})

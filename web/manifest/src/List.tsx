@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  dayManager, dayTables, list, masters as fetchMasters, patch, pendingRedemptions,
-  remove, repriceDay, saveDayManager,
+  dayManager, dayTables, flyers as fetchFlyers, getSettings, list, masters as fetchMasters, patch,
+  pendingRedemptions, remove, repriceDay, saveDayManager,
 } from './api'
-import type { CollectedVia, DayTables, ManifestPatch, Registration } from './api'
+import type {
+  CollectedVia, DayTables, ManifestLayout, ManifestPatch, Registration, StammdatenItem,
+} from './api'
 import { useEvents } from './useEvents'
 import { extraBookingLabel, paymentLabel, weightSurchargeLabel } from './labels'
 import { collectedVia, formatEuro } from './pricing'
@@ -12,6 +14,7 @@ import { voucherWarningText } from './voucher'
 import CollectDialog from './CollectDialog'
 import DayCloseDialog from './dayClose/DayCloseDialog'
 import SelectionBar from './SelectionBar'
+import OpenCards from './OpenCards'
 
 export interface ListProps {
   onSelect: (registration: Registration) => void
@@ -193,7 +196,12 @@ function RegistrationTable({
 
 export default function List({ onSelect, date, onDateChange }: ListProps) {
   const [rows, setRows] = useState<Registration[]>([])
-  const [masterNames, setMasterNames] = useState<Map<number, string>>(new Map())
+  const [masterList, setMasterList] = useState<StammdatenItem[]>([])
+  const [flyerList, setFlyerList] = useState<StammdatenItem[]>([])
+  const masterNames = useMemo(() => new Map(masterList.map((m) => [m.id, m.name])), [masterList])
+  // Read once per visit: the setting is changed on Einstellungen, which this
+  // screen is left for anyway.
+  const [layout, setLayout] = useState<ManifestLayout>('table')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [collecting, setCollecting] = useState(false)
@@ -282,10 +290,21 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
 
   useEffect(() => {
     fetchMasters()
-      .then((items) => setMasterNames(new Map(items.map((m) => [m.id, m.name]))))
+      .then(setMasterList)
       .catch(() => {
         // Tandemmaster-Namen sind nur eine Anzeige-Ergänzung; ein Fehler hier
         // soll die Liste selbst nicht blockieren.
+      })
+    fetchFlyers()
+      .then(setFlyerList)
+      .catch(() => {
+        // Only the cards' Kamera dropdown needs them; it stays empty.
+      })
+    getSettings()
+      .then((s) => setLayout(s.manifestLayout === 'cards' ? 'cards' : 'table'))
+      .catch(() => {
+        // Unreadable settings keep the read-only table, the layout every
+        // manifest knows.
       })
   }, [])
 
@@ -686,20 +705,39 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
             onDelete={() => { void handleDelete() }}
             onClear={handleClearSelection}
           />
-          <RegistrationTable
-            caption={`Offen (${openRows.length})`}
-            rows={openRows}
-            emptyText="Keine offenen Einträge."
-            masterNames={masterNames}
-            checkedIds={checkedIds}
-            onToggleChecked={toggleChecked}
-            onSelect={onSelect}
-            onCollect={(row) => startCollect(row.id)}
-            onSetPaid={handleSetPaid}
-            pendingId={pendingId}
-            busy={collecting || deleting}
-            variant="open"
-          />
+          {layout === 'cards' ? (
+            <OpenCards
+              rows={openRows}
+              allRows={rows}
+              date={date}
+              prices={day?.prices ?? null}
+              masters={masterList}
+              flyers={flyerList}
+              checkedIds={checkedIds}
+              onToggleChecked={toggleChecked}
+              onSelect={onSelect}
+              onCollect={(row) => startCollect(row.id)}
+              onSaved={(updated) => setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))}
+              // No voucher dialog for the cards yet; the button does nothing.
+              onOpenVoucher={() => {}}
+              busy={collecting || deleting}
+            />
+          ) : (
+            <RegistrationTable
+              caption={`Offen (${openRows.length})`}
+              rows={openRows}
+              emptyText="Keine offenen Einträge."
+              masterNames={masterNames}
+              checkedIds={checkedIds}
+              onToggleChecked={toggleChecked}
+              onSelect={onSelect}
+              onCollect={(row) => startCollect(row.id)}
+              onSetPaid={handleSetPaid}
+              pendingId={pendingId}
+              busy={collecting || deleting}
+              variant="open"
+            />
+          )}
           <RegistrationTable
             caption={`Kassiert (${paidRows.length})`}
             captionNote={pending === 0 ? null : pending === 1

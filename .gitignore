@@ -42,3 +42,7 @@ Thumbs.db
 /Befoerderungsvertrag.pdf
 
 Beispiel Tandemliste.xlsx
+Beispiel Gutscheinliste.xlsx
+
+# Impeccable design critique reports (local review notes, not project artifacts)
+.impeccable/critique/

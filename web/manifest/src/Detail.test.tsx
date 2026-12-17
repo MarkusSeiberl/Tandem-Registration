@@ -1219,6 +1219,28 @@ describe('Detail — money state and safeguards', () => {
     expect(onDirtyChange).not.toHaveBeenCalledWith(true)
   })
 
+  it('keeps the voucher amount when the list cannot be read', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.list).mockResolvedValue([])
+    vi.mocked(api.checkVoucher).mockResolvedValue({
+      ...CANCELLED_CHECK, number: '26-001', readable: false, status: null, paidText: null,
+      amount: null, art: null, service: null, error: 'Gutscheinliste nicht lesbar',
+    })
+    renderDetail(makeRegistration({
+      payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+      voucher_amount: 200, voucher_topup: 1, price: 70,
+    }))
+    await screen.findByText('Zu kassieren')
+    await waitFor(() => expect(api.checkVoucher).toHaveBeenCalledWith('26-001'))
+    // Let the resolved check reach the screen before anything is saved.
+    await act(async () => {})
+
+    await user.type(screen.getByLabelText('Load-Nr.'), '3')
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ voucher_amount: 200 })
+  })
+
   it('shows the voucher service the server filled in after saving', async () => {
     const user = userEvent.setup()
     // No answer from the list here, so whatever the screen shows afterwards

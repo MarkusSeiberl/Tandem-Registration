@@ -193,6 +193,20 @@ describe('VoucherDialog', () => {
     expect(screen.queryByText(/Gutschein damals/)).not.toBeInTheDocument()
   })
 
+  it('keeps the top-up when the voucher list cannot be read', async () => {
+    checkVoucher.mockResolvedValue(makeCheck({
+      readable: false, status: null, paidAt: null, amount: null, art: null, service: null,
+      error: 'Gutscheinliste nicht lesbar',
+    }))
+    renderDialog(makeRow({ voucher_topup: 1, voucher_amount: 200, price: 59 }))
+    await waitFor(() => expect(checkVoucher).toHaveBeenCalledWith('26-001'))
+    // Let the resolved check reach the dialog, so this tests that nothing is
+    // sent and not merely a check that has not come back yet.
+    await act(async () => {})
+
+    expect(patch).not.toHaveBeenCalled()
+  })
+
   it('closes without saving anything pending', async () => {
     const user = userEvent.setup()
     checkVoucher.mockResolvedValue(makeCheck({ amount: 200 }))

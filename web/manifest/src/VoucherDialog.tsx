@@ -4,7 +4,7 @@ import type { ManifestPatch, Prices, Registration, VoucherService } from './api'
 import { VOUCHER_SERVICES } from './labels'
 import { REJECTED_VOUCHER_STATUSES, formatEuro, voucherCovered, voucherValue } from './pricing'
 import {
-  editOf, fieldsToSave, pricedFieldsOf, verdictOf, withVoucherNumber, withVoucherService,
+  amountFromCheck, editOf, fieldsToSave, pricedFieldsOf, verdictOf, withVoucherNumber, withVoucherService,
 } from './rowRules'
 import type { RowEdit } from './rowRules'
 import { useVoucherCheck } from './useVoucherCheck'
@@ -55,11 +55,11 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
   const check = useVoucherCheck(voucherNumber, true)
   // As on the detail screen: no number, no amount. A check that comes back
   // brings the amount the club's list names, and the next save carries it; one
-  // that fails or is still out leaves the amount alone.
+  // that fails, names none or is still out leaves the amount alone.
   const shown: RowEdit = {
     ...base,
     voucherNumber,
-    voucherAmount: voucherNumber.trim() === '' ? null : check ? check.amount : base.voucherAmount,
+    voucherAmount: voucherNumber.trim() === '' ? null : amountFromCheck(check, base.voucherAmount),
   }
   const locked = prices === null
   const verdict = verdictOf({ edit: shown, row, check })
@@ -108,7 +108,7 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
   // check before the next one arrives, so a stale answer never gets here.
   useEffect(() => {
     if (!check || numberDraft !== null || !base.voucherTopup) return
-    if (check.amount === base.voucherAmount) return
+    if (amountFromCheck(check, base.voucherAmount) === base.voucherAmount) return
     send(shown)
     // Only a new check result is a reason to store; everything else is read
     // as it stands at that moment.

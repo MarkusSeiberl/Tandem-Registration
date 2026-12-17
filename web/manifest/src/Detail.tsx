@@ -16,8 +16,8 @@ import {
   surchargeForWeight, voucherCovered, voucherValue,
 } from './pricing'
 import {
-  cameraFlyerAllowed, patchOf, pricedFieldsOf, showsVoucher, verdictOf, voucherTillApplies,
-  withVoucherNumber, withVoucherService,
+  amountFromCheck, cameraFlyerAllowed, patchOf, pricedFieldsOf, showsVoucher, verdictOf,
+  voucherTillApplies, withVoucherNumber, withVoucherService,
 } from './rowRules'
 import type { RowEdit } from './rowRules'
 import { useVoucherCheck } from './useVoucherCheck'
@@ -180,12 +180,13 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
   const voucherCheck = useVoucherCheck(voucherNumber, showVoucherNumber)
   // No number, no amount. A check that comes back brings the amount the club's
-  // list names; one that fails or is still out leaves the amount alone.
+  // list names; one that fails, names none or is still out leaves the amount
+  // alone.
   useEffect(() => {
     if (!showVoucherNumber || voucherNumber.trim().length === 0) setVoucherAmount(null)
   }, [voucherNumber, showVoucherNumber])
   useEffect(() => {
-    if (voucherCheck) setVoucherAmount(voucherCheck.amount)
+    if (voucherCheck) setVoucherAmount((current) => amountFromCheck(voucherCheck, current))
   }, [voucherCheck])
 
   const paid = registration.paid_at != null

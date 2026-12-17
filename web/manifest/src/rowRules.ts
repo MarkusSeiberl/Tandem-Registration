@@ -186,3 +186,11 @@ export function verdictOf(
           ? (check.status === 'ok' ? null : check.status)
           : numberAsSaved ? row.voucher_check_status : null
 }
+
+// The voucher amount once a check is back. Only a list that is switched on and
+// could be read names an amount; an answer without one (list locked, feature
+// off, number not on it) leaves the amount as it is, or a top-up already
+// charged against it would be repriced away.
+export function amountFromCheck(check: VoucherCheck | null, current: number | null): number | null {
+  return check && check.configured && check.readable && check.amount != null ? check.amount : current
+}

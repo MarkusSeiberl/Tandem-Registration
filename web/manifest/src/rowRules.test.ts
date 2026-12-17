@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Registration } from './api'
+import type { Registration, VoucherCheck } from './api'
 import {
-  changedFields, dueOf, editOf, patchOf, verdictOf, withVoucherNumber, withVoucherService,
+  amountFromCheck, changedFields, dueOf, editOf, patchOf, verdictOf, withVoucherNumber, withVoucherService,
 } from './rowRules'
 
 const PRICES = {
@@ -171,5 +171,17 @@ describe('rowRules', () => {
     })
     const patch = patchOf(editOf(row), dueFor(row))
     expect(changedFields(patch, patchOf(editOf(row), dueFor(row)))).toEqual({})
+  })
+
+  it('amountFromCheck takes the amount only from a list that could be read', () => {
+    const check: VoucherCheck = {
+      configured: true, readable: true, status: 'ok', number: '26-001', paidAt: '2026-01-14',
+      paidText: null, amount: 355, art: 'Tandem + Video', service: 'jump_video', isAddOn: false,
+      redeemedAt: null, error: null,
+    }
+    expect(amountFromCheck(check, 200)).toBe(355)
+    expect(amountFromCheck({ ...check, readable: false, amount: null }, 200)).toBe(200)
+    expect(amountFromCheck({ ...check, configured: false, amount: null }, 200)).toBe(200)
+    expect(amountFromCheck(null, 200)).toBe(200)
   })
 })

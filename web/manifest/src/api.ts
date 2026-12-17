@@ -106,6 +106,8 @@ export interface Registration {
   // to warn about; the detail is the redemption date or the cancellation text.
   voucher_check_status: Exclude<VoucherStatus, 'ok'> | null
   voucher_check_detail: string | null
+  // The service the club list's Art names for the number, whatever the verdict.
+  voucher_list_service: VoucherService | null
   // 1 when the operator honours a voucher the list rejects; only then does a
   // rejected voucher take anything off the bill.
   voucher_accepted: number

@@ -57,6 +57,26 @@ test('the list flags every voucher the club list does not accept', async () => {
   await app.close()
 })
 
+test('the list load stores what the Art covers', async () => {
+  clearVoucherListCache()
+  const voucherListPath = await writeVoucherFile([
+    { lfdNr: '26-001', einzahlDat: PAID, art: 'Tandem + Video' },
+    { lfdNr: '26-004', einzahlDat: 'STORNO', art: 'Tandem' },
+  ])
+  const { app } = testServer({ voucherListPath })
+  const paid = await register(app, '26-001')
+  const cancelled = await register(app, '26-004')
+  const none = await register(app)
+
+  const byId = new Map((await rows(app)).map((r) => [r.id, r]))
+  expect(byId.get(paid).voucher_list_service).toBe('jump_video')
+  expect(byId.get(paid).voucher_check_status).toBeNull()
+  expect(byId.get(cancelled).voucher_list_service).toBe('jump')
+  expect(byId.get(cancelled).voucher_check_status).toBe('cancelled')
+  expect(byId.get(none).voucher_list_service).toBeNull()
+  await app.close()
+})
+
 test('a payment the club enters mid-day clears the flag on the next load', async () => {
   const { app, cfgRef } = await setup()
   const id = await register(app, '26-002')

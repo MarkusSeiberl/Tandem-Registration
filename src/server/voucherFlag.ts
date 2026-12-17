@@ -3,7 +3,7 @@ import type { Config } from './config'
 import { loadVoucherList, lookupVoucher } from './voucherList'
 import type { VoucherList, VoucherStatus } from './voucherList'
 import { computePrice } from './pricing'
-import type { PricedFields } from './pricing'
+import type { PricedFields, VoucherService } from './pricing'
 import { tablesForDay } from './dayTables'
 
 /**
@@ -15,19 +15,22 @@ export interface VoucherFlag {
   status: Exclude<VoucherStatus, 'ok'> | null
   /** The redemption date (YYYY-MM-DD) or the cancellation text, for the tooltip. */
   detail: string | null
+  /** What the list's Art covers, whatever the verdict; null without a matching entry. */
+  service: VoucherService | null
 }
 
-const NO_FLAG: VoucherFlag = { status: null, detail: null }
-const NO_FLAG_ROW = { voucher_check_status: null, voucher_check_detail: null }
+const NO_FLAG: VoucherFlag = { status: null, detail: null, service: null }
+const NO_FLAG_ROW = { voucher_check_status: null, voucher_check_detail: null, voucher_list_service: null }
 
 export function flagFor(list: VoucherList, number: string): VoucherFlag {
   const { status, entry } = lookupVoucher(list, number)
-  if (status === 'ok') return NO_FLAG
+  const service = entry?.service ?? null
+  if (status === 'ok') return { status: null, detail: null, service }
   if (status === 'redeemed') {
-    return { status, detail: entry?.redeemedAt?.toISOString().slice(0, 10) ?? null }
+    return { status, detail: entry?.redeemedAt?.toISOString().slice(0, 10) ?? null, service }
   }
-  if (status === 'cancelled') return { status, detail: entry?.paidText ?? null }
-  return { status, detail: null }
+  if (status === 'cancelled') return { status, detail: entry?.paidText ?? null, service }
+  return { status, detail: null, service }
 }
 
 interface FlaggableRow {
@@ -37,11 +40,13 @@ interface FlaggableRow {
   voucher_redeem_synced_at: string | null
   voucher_check_status: string | null
   voucher_check_detail: string | null
+  voucher_list_service: string | null
 }
 
 function store(db: Database, id: number, flag: VoucherFlag): void {
   db.prepare(`UPDATE registrations
-    SET voucher_check_status=@status, voucher_check_detail=@detail WHERE id=@id`)
+    SET voucher_check_status=@status, voucher_check_detail=@detail,
+      voucher_list_service=@service WHERE id=@id`)
     .run({ id, ...flag })
 }
 
@@ -88,7 +93,7 @@ export async function refreshVoucherFlags<T extends FlaggableRow>(
   // price is computed from it: a list nobody consults rejects nothing.
   if (!path) {
     return rows.map((row) => {
-      if (live.includes(row) && row.voucher_check_status !== null) {
+      if (live.includes(row) && (row.voucher_check_status !== null || row.voucher_list_service !== null)) {
         store(db, row.id, NO_FLAG)
         return { ...row, ...NO_FLAG_ROW, price: reprice(db, cfg, row.id) }
       }
@@ -108,8 +113,13 @@ export async function refreshVoucherFlags<T extends FlaggableRow>(
   return rows.map((row) => {
     if (!live.includes(row)) return row
     const flag = flagFor(list, row.voucher_number!)
-    const verdict = { voucher_check_status: flag.status, voucher_check_detail: flag.detail }
-    if (flag.status !== row.voucher_check_status || flag.detail !== row.voucher_check_detail) {
+    const verdict = {
+      voucher_check_status: flag.status,
+      voucher_check_detail: flag.detail,
+      voucher_list_service: flag.service,
+    }
+    if (flag.status !== row.voucher_check_status || flag.detail !== row.voucher_check_detail ||
+      flag.service !== row.voucher_list_service) {
       store(db, row.id, flag)
       return { ...row, ...verdict, price: reprice(db, cfg, row.id) }
     }

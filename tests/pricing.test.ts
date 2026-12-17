@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import {
-  collectedVia, computePrice, priceLines, surchargeForWeight, voucherCovered, voucherTopup,
+  atLeast, serviceOfVoucher, collectedVia, computePrice, priceLines, surchargeForWeight, voucherCovered, voucherTopup,
   voucherValue,
 } from '../src/server/pricing'
 import { DEFAULT_PRICES } from '../src/server/config'
@@ -180,4 +180,10 @@ test('a missing weight buys no surcharge', () => {
   // guest 60 € for a NaN would be the worst possible reading of "unknown".
   expect(surchargeForWeight(NaN)).toBe('none')
   expect(surchargeForWeight(undefined as unknown as number)).toBe('none')
+})
+
+test('atLeast never lowers a booking', () => {
+  expect(atLeast('video_photo', 'video')).toBe('video_photo')
+  expect(atLeast('none', 'video')).toBe('video')
+  expect(serviceOfVoucher('jump_video')).toBe('video')
 })

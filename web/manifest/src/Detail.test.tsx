@@ -71,6 +71,7 @@ function makeRegistration(overrides: Partial<Registration> = {}): Registration {
     voucher_redeemed_at: null,
     voucher_redeem_synced_at: null,
     voucher_check_status: null,
+    voucher_list_service: null,
     voucher_check_detail: null,
     voucher_accepted: 0,
     ...overrides,

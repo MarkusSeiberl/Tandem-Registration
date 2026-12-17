@@ -21,6 +21,7 @@ async function setup() {
   const voucherListPath = await writeVoucherFile([
     { lfdNr: '26-001', einzahlDat: PAID, art: 'Tandem + Video', betrag: 200 },
     { lfdNr: '26-002', einzahlDat: null, art: 'Tandem' },
+    { lfdNr: '26-007', einzahlDat: null, art: 'Tandem + Video' },
     { lfdNr: '26-005', einzahlDat: PAID, art: 'Video' },
     { lfdNr: '26-006', einzahlDat: PAID, art: 'Gutschein' },
   ])
@@ -122,4 +123,15 @@ test('a missing list does not fail the registration', async () => {
     expect((await row(app, res.json().id)).voucher_service).toBeNull()
     await app.close()
   }
+})
+
+test('a rejected video voucher leaves the booking and the price alone', async () => {
+  const { app } = await setup()
+  const plain = await row(app, await register(app))
+  const r = await row(app, await register(app, '26-007'))
+  expect(r.voucher_service).toBe('jump_video')
+  expect(r.voucher_check_status).toBe('unpaid')
+  expect(r.extra_booking).toBe('none')
+  expect(r.price).toBe(plain.price)
+  await app.close()
 })

@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3'
 import type { Config } from './config'
 import { loadVoucherList, lookupVoucher } from './voucherList'
-import { atLeast, computePrice, serviceOfVoucher } from './pricing'
+import { atLeast, computePrice, serviceOfVoucher, voucherRejected } from './pricing'
 import type { ExtraBooking, PricedFields } from './pricing'
 import { tablesForDay } from './dayTables'
 
@@ -36,9 +36,14 @@ export async function prefillVoucherService(db: Database, cfg: Config, id: numbe
   const { status, entry } = lookupVoucher(await loadVoucherList(path), row.voucher_number)
   if (!entry || entry.service === null || entry.isAddOn) return false
 
+  // A rejected voucher takes nothing off the bill, so raising the booking to
+  // what it covers would charge the guest a Video line that was not on the
+  // bill before. The booking stays until the voucher is honoured anyway.
+  const rejected = voucherRejected({ voucher_check_status: status, voucher_accepted: row.voucher_accepted })
+  const booking = (row.extra_booking ?? 'none') as ExtraBooking
   const filled = {
     voucher_service: entry.service,
-    extra_booking: atLeast((row.extra_booking ?? 'none') as ExtraBooking, serviceOfVoucher(entry.service)),
+    extra_booking: rejected ? booking : atLeast(booking, serviceOfVoucher(entry.service)),
     voucher_amount: row.voucher_amount ?? entry.amount,
   }
   // The verdict is not stored yet when a guest has just registered, so the

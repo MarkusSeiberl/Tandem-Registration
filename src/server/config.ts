@@ -65,7 +65,11 @@ export interface Config {
   prices: Prices
   payouts: Payouts
   mail: MailConfig
+  // How the manifest's Offen list is drawn: the classic table or editable cards.
+  manifestLayout: ManifestLayout
 }
+
+export type ManifestLayout = 'table' | 'cards'
 
 // The Gmail account the camera flyer mails are sent from. The app password is
 // a secret: routes/settings.ts never returns it, and only the manifest PC may
@@ -188,6 +192,7 @@ export function loadConfig(dir: string): Config {
     exportDir: dir, contractText: CONTRACT_TEXT, privacyText: PRIVACY_TEXT,
     jumpLocation: '', backupDir: '', voucherListPath: '',
     prices: { ...DEFAULT_PRICES }, payouts: { ...DEFAULT_PAYOUTS }, mail: { ...DEFAULT_MAIL },
+    manifestLayout: 'table',
   }
   try {
     const stored = JSON.parse(fs.readFileSync(p, 'utf8'))

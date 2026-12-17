@@ -127,3 +127,8 @@ test('loadConfig fills the mail block per key', async () => {
   })
   expect((loadConfig(await makeDir())).mail).toEqual(DEFAULT_MAIL)
 })
+
+test('defaults the manifest layout to the table', async () => {
+  expect(loadConfig(await makeDir()).manifestLayout).toBe('table')
+  expect(loadConfig(await makeDir({ jumpLocation: 'Freistadt' })).manifestLayout).toBe('table')
+})

@@ -36,6 +36,7 @@ export function testServer(
       prices: { ...DEFAULT_PRICES },
       payouts: { ...DEFAULT_PAYOUTS },
       mail: { ...DEFAULT_MAIL },
+      manifestLayout: 'table' as const,
       ...cfgOverrides,
     },
   }

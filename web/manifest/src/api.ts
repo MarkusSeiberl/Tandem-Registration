@@ -118,6 +118,8 @@ export interface StammdatenItem {
   email?: string | null
 }
 
+export type ManifestLayout = 'table' | 'cards'
+
 export interface Settings {
   exportDir: string
   contractText: string
@@ -129,6 +131,7 @@ export interface Settings {
   payouts: Payouts
   /** Read-only view of the mail account; the app password never comes back. */
   mail: MailSettings
+  manifestLayout: ManifestLayout
 }
 
 export interface MailSettings {

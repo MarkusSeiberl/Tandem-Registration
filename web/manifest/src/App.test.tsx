@@ -33,7 +33,7 @@ vi.mock('./api', async (importOriginal) => ({
 
 const SETTINGS: api.Settings = {
   exportDir: 'C:/Tandem', contractText: 'Vertrag', privacyText: 'Datenschutz', jumpLocation: 'Freistadt',
-  backupDir: '', voucherListPath: '',
+  backupDir: '', voucherListPath: '', manifestLayout: 'table',
   prices: { jump: 270, video: 100, video_photo: 120, weight_over_90: 40, weight_over_100: 60 },
   payouts: { tandem_master: 45, video: 60, video_photo: 80, weight_over_90: 15, weight_over_100: 25 },
   mail: { address: '', senderName: 'HFSC Skydive Freistadt', hasPassword: false, editable: true },

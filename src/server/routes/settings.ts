@@ -74,6 +74,10 @@ export function registerSettingsRoutes(
       reply.code(400)
       return { error: 'voucherListPath ungültig' }
     }
+    if ('manifestLayout' in body && body.manifestLayout !== 'table' && body.manifestLayout !== 'cards') {
+      reply.code(400)
+      return { error: 'manifestLayout ungültig' }
+    }
     for (const block of AMOUNT_BLOCKS) {
       if (!(block.field in body)) continue
       const b = body[block.field]

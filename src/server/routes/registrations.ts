@@ -133,7 +133,7 @@ export function registerRegistrationRoutes(
       try {
         await prefillVoucherService(db, cfgRef.current, Number(info.lastInsertRowid))
       } catch (err) {
-        app.log.error({ err, id: info.lastInsertRowid }, 'Gutschein-Leistung konnte nicht übernommen werden')
+        app.log.error({ err, id: info.lastInsertRowid }, 'voucher service prefill failed')
       }
     }
     sse.broadcast('changed', { id: info.lastInsertRowid })
@@ -394,7 +394,7 @@ export function registerRegistrationRoutes(
         try {
           await prefillVoucherService(db, cfgRef.current, id)
         } catch (err) {
-          app.log.error({ err, id }, 'Gutschein-Leistung konnte nicht übernommen werden')
+          app.log.error({ err, id }, 'voucher service prefill failed')
         }
       }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import VoucherDialog from './VoucherDialog'
 import * as api from './api'
@@ -164,6 +164,33 @@ describe('VoucherDialog', () => {
 
     expect(patch).toHaveBeenCalledWith(1, { voucher_topup: 1, voucher_amount: 200 })
     await waitFor(() => expect(screen.getByLabelText('Differenz dazurechnen')).toBeChecked())
+  })
+
+  it("stores the new voucher's amount when the top-up is charged", async () => {
+    const user = userEvent.setup()
+    // The first check (number A) answers at once; the second one (number B)
+    // waits until the test lets it go.
+    let answerB: (check: VoucherCheck) => void = () => {}
+    checkVoucher.mockImplementation((number) =>
+      number === '26-002'
+        ? new Promise<VoucherCheck>((resolve) => { answerB = resolve })
+        : Promise.resolve(makeCheck({ number, amount: 200 })))
+    renderDialog(makeRow({ voucher_topup: 1, voucher_amount: 200, price: 59 }))
+    await screen.findByText(/Gutschein damals 200 €/)
+
+    const number = screen.getByLabelText('Gutschein-Nr.')
+    await user.clear(number)
+    await user.type(number, '26-002{Enter}')
+
+    expect(patch).toHaveBeenCalledTimes(1)
+    expect(patch).toHaveBeenLastCalledWith(1, { voucher_number: '26-002' })
+
+    await waitFor(() => expect(checkVoucher).toHaveBeenCalledWith('26-002'))
+    await act(async () => { answerB(makeCheck({ number: '26-002', amount: 259 })) })
+
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2))
+    expect(patch).toHaveBeenLastCalledWith(1, { voucher_amount: 259 })
+    expect(screen.queryByText(/Gutschein damals/)).not.toBeInTheDocument()
   })
 
   it('closes without saving anything pending', async () => {

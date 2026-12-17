@@ -99,6 +99,22 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
     })
   }
 
+  // A number saved before its check was back kept the old voucher's amount,
+  // and with the top-up charged that amount is in the stored price. Once the
+  // check for the saved number answers with a different amount, it is stored
+  // at once, or Kassieren would collect the old voucher's difference. Without
+  // the top-up the amount moves no money and rides on the next save, as on
+  // the detail screen. Runs once per check result: a number change drops the
+  // check before the next one arrives, so a stale answer never gets here.
+  useEffect(() => {
+    if (!check || numberDraft !== null || !base.voucherTopup) return
+    if (check.amount === base.voucherAmount) return
+    send(shown)
+    // Only a new check result is a reason to store; everything else is read
+    // as it stands at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [check])
+
   function commitNumber() {
     if (numberDraft === null) return
     setNumberDraft(null)

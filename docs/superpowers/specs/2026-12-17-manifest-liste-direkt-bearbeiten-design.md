@@ -213,6 +213,10 @@ full price.
   ticked, so filling the service changes no money.
 - **Raises Leistung** to at least the voucher's service, the same rule as
   picking it by hand. A "Sprung+Video" voucher makes Leistung Video.
+  **Not for a rejected voucher** (ruling during implementation): raising the
+  booking there would add the Video line to a bill the voucher takes nothing
+  off, which breaks "changes no money" above. The service is filled, the
+  booking is left alone; a BL who honours it anyway sets Leistung by hand.
 - The price is recomputed in the same save (`voucher_service` is a pricing
   field), unless the row has a manual price.
 - The amount the list says was paid (`voucher_amount`) is stored with it, so

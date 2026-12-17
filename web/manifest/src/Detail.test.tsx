@@ -564,6 +564,22 @@ describe('Detail', () => {
     expect(screen.getByLabelText('Zahlungsart')).toHaveValue('cash')
   })
 
+  it('offers the day crew first', async () => {
+    vi.mocked(api.masters).mockResolvedValue([
+      { id: 1, name: 'Bauer' }, { id: 2, name: 'Gruber' },
+    ])
+    vi.mocked(api.list).mockResolvedValue([
+      makeRegistration({ id: 2, jump_date: today(), tandem_master_id: 2 }),
+    ])
+    renderDetail(makeRegistration({ jump_date: today() }))
+    await screen.findByText('Zu kassieren')
+
+    const heute = await screen.findByRole('group', { name: 'Heute' })
+    expect(within(heute).getByRole('option', { name: 'Gruber' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Alle' })).getAllByRole('option'))
+      .toHaveLength(2)
+  })
+
   it('shows Kein Foto when the photo was removed meanwhile', async () => {
     renderDetail(makeRegistration({ photo_filename: 'p1.jpg' }))
     await screen.findByText('Zu kassieren')

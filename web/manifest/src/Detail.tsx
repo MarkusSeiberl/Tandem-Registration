@@ -26,6 +26,7 @@ import { today } from './date'
 import { useEvents } from './useEvents'
 import PersonSilhouette from './PersonSilhouette'
 import CollectDialog from './CollectDialog'
+import CrewSelect, { crewOfDay } from './CrewSelect'
 import TrashIcon from './TrashIcon'
 
 export interface DetailProps {
@@ -107,16 +108,30 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
   const registrationId = registration.id
   const jumpDate = registration.jump_date
-  useEvents(() => {
+  // The day's rows tell who is on duty, for the crew dropdowns. They include
+  // this guest's own stored row.
+  const [dayRows, setDayRows] = useState<Registration[]>([])
+  const dayLabel = jumpDate === today() ? 'Heute' : 'An diesem Tag'
+  const readDay = (isCurrent: () => boolean = () => true) => {
     listDay(jumpDate)
       .then((rows) => {
+        if (!isCurrent()) return
+        setDayRows(rows)
         const row = rows.find((r) => r.id === registrationId)
         if (row) setPhotoFilename(row.photo_filename)
       })
       .catch(() => {
         // Nothing on screen depends on this read; the next change event retries.
       })
-  })
+  }
+  useEffect(() => {
+    let current = true
+    readDay(() => current)
+    return () => { current = false }
+    // readDay only closes over jumpDate and registrationId, listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpDate, registrationId])
+  useEvents(() => readDay())
 
   const ids = {
     voucherNumber: useId(),
@@ -485,17 +500,13 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
           <label className="field">
             Tandemmaster
-            <select
+            <CrewSelect
               value={tandemMasterId}
-              onChange={(e) => edited(setTandemMasterId)(e.target.value === '' ? '' : Number(e.target.value))}
-            >
-              <option value="">— auswählen —</option>
-              {masterList.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+              items={masterList}
+              dayIds={crewOfDay(dayRows, 'tandem_master_id')}
+              dayLabel={dayLabel}
+              onChange={edited(setTandemMasterId)}
+            />
           </label>
 
           <label className="field">
@@ -670,20 +681,16 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
           */}
           <div className="field">
             <label htmlFor={ids.cameraFlyer}>Kameraflieger</label>
-            <select
+            <CrewSelect
               id={ids.cameraFlyer}
               disabled={!showCameraFlyer}
               value={showCameraFlyer ? cameraFlyerId : ''}
+              items={flyerList}
+              dayIds={crewOfDay(dayRows, 'camera_flyer_id')}
+              dayLabel={dayLabel}
               aria-describedby={ids.cameraFlyerHint}
-              onChange={(e) => edited(setCameraFlyerId)(e.target.value === '' ? '' : Number(e.target.value))}
-            >
-              <option value="">— auswählen —</option>
-              {flyerList.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
+              onChange={edited(setCameraFlyerId)}
+            />
             <p id={ids.cameraFlyerHint} className={cameraFlyerMissing ? 'field-hint warn' : 'field-hint'}>
               {!showCameraFlyer
                 ? 'Kein Video gebucht.'

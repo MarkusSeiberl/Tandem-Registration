@@ -126,6 +126,14 @@ export default function OpenCard({
     if (next === 'voucher' && !row.voucher_number) onOpenVoucher(row)
   }
 
+  // A field's class: its own column (kept on every card, so the fields line
+  // up), grey while nothing is picked, orange when it disagrees with the booking.
+  const fieldClass = (column: string, empty: boolean, warn = false) =>
+    ['field', 'open-card-field', column, empty && 'is-empty', warn && 'warn']
+      .filter(Boolean).join(' ')
+
+  // No label row: a filled field speaks for itself and an empty one reads its
+  // label as its empty text. The labels stay, visually hidden, for screen readers.
   return (
     <article
       className={flag ? 'open-card voucher-flagged' : 'open-card'}
@@ -138,29 +146,32 @@ export default function OpenCard({
         onChange={() => onToggleChecked(row.id)}
         aria-label={`${name} auswählen`}
       />
-      <label className="field open-card-load">
-        Load
-        <input
-          type="number"
-          className="numeral"
-          min={0}
-          disabled={locked}
-          value={loadDraft ?? (shown.loadNumber === '' ? '' : String(shown.loadNumber))}
-          onChange={(e) => setLoadDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') commitLoad() }}
-          onBlur={commitLoad}
-        />
-      </label>
-      <div className="open-card-guest">
-        {flag && (
-          <span className="voucher-flag" title={flag} aria-label={flag}>
-            ⚠
-          </span>
-        )}
-        <button type="button" className="open-card-name" onClick={() => onSelect(row)}>
-          {name}
-        </button>{' '}
-        <span className="open-card-facts">({row.age} J. · {row.weight_kg} kg)</span>
+      <div className="open-card-head">
+        <label className="field open-card-load">
+          <span className="visually-hidden">Load</span>
+          <input
+            type="number"
+            className="numeral"
+            min={0}
+            placeholder="Load"
+            disabled={locked}
+            value={loadDraft ?? (shown.loadNumber === '' ? '' : String(shown.loadNumber))}
+            onChange={(e) => setLoadDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') commitLoad() }}
+            onBlur={commitLoad}
+          />
+        </label>
+        <div className="open-card-guest">
+          {flag && (
+            <span className="voucher-flag" title={flag} aria-label={flag}>
+              ⚠
+            </span>
+          )}
+          <button type="button" className="open-card-name" onClick={() => onSelect(row)}>
+            {name}
+          </button>{' '}
+          <span className="open-card-facts">({row.age} J. · {row.weight_kg} kg)</span>
+        </div>
       </div>
       {/* A manual price stays put whatever the booking says, so it is marked. */}
       <span
@@ -180,19 +191,20 @@ export default function OpenCard({
         Kassieren
       </button>
 
-      <label className="field open-card-field">
-        Tandemmaster
+      <label className={fieldClass('open-card-master', shown.tandemMasterId === '')}>
+        <span className="visually-hidden">Tandemmaster</span>
         <CrewSelect
           value={shown.tandemMasterId}
           items={masters}
           dayIds={masterDayIds}
           dayLabel={dayLabel}
           disabled={locked}
+          emptyLabel="Tandemmaster wählen"
           onChange={(v) => save({ ...shown, tandemMasterId: v })}
         />
       </label>
-      <label className="field open-card-field">
-        Leistung
+      <label className={fieldClass('open-card-booking', false)}>
+        <span className="visually-hidden">Leistung</span>
         <select
           value={shown.extraBooking}
           disabled={locked}
@@ -203,25 +215,29 @@ export default function OpenCard({
           ))}
         </select>
       </label>
+      {/* Only where the booking takes a flyer: a greyed box tells nothing. */}
+      {allowsFlyer && (
+        <label
+          className={fieldClass('open-card-flyer', shown.cameraFlyerId === '', flyerMissing)}
+          title={flyerMissing ? 'Video gebucht — noch kein Kameraflieger.' : undefined}
+        >
+          <span className="visually-hidden">Kamera</span>
+          <CrewSelect
+            value={shown.cameraFlyerId}
+            items={flyers}
+            dayIds={flyerDayIds}
+            dayLabel={dayLabel}
+            disabled={locked}
+            emptyLabel="Kameraflieger wählen"
+            onChange={(v) => save({ ...shown, cameraFlyerId: v })}
+          />
+        </label>
+      )}
       <label
-        className={flyerMissing ? 'field open-card-field warn' : 'field open-card-field'}
-        title={flyerMissing ? 'Video gebucht — noch kein Kameraflieger.' : undefined}
-      >
-        Kamera
-        <CrewSelect
-          value={allowsFlyer ? shown.cameraFlyerId : ''}
-          items={flyers}
-          dayIds={flyerDayIds}
-          dayLabel={dayLabel}
-          disabled={locked || !allowsFlyer}
-          onChange={(v) => save({ ...shown, cameraFlyerId: v })}
-        />
-      </label>
-      <label
-        className={surchargeDeviates ? 'field open-card-field warn' : 'field open-card-field'}
+        className={fieldClass('open-card-surcharge', false, surchargeDeviates)}
         title={surchargeDeviates ? surchargeHint(row.weight_kg, surchargeFromWeight) : undefined}
       >
-        Zuschlag
+        <span className="visually-hidden">Zuschlag</span>
         <select
           value={shown.weightSurcharge}
           disabled={locked}
@@ -237,41 +253,46 @@ export default function OpenCard({
           ))}
         </select>
       </label>
-      <label className="field open-card-field">
-        Zahlung
+      <label className={fieldClass('open-card-payment', shown.paymentMethod === '')}>
+        <span className="visually-hidden">Zahlung</span>
         <select
           value={shown.paymentMethod}
           disabled={locked}
           onChange={(e) => pickPayment(e.target.value as PaymentMethod)}
         >
           {/* Only for a row that has none yet; nobody picks "no payment". */}
-          {shown.paymentMethod === '' && <option value="" disabled>— auswählen —</option>}
+          {shown.paymentMethod === '' && <option value="" disabled>Zahlung wählen</option>}
           {PAYMENT_METHODS.map((p) => (
             <option key={p.value} value={p.value}>{p.label}</option>
           ))}
         </select>
       </label>
-      <label className="field open-card-field">
-        Gutschein
-        <select
-          value={voucher ? shown.voucherService : ''}
-          disabled={locked || !voucher}
-          onChange={(e) => save(withVoucherService(shown, e.target.value as VoucherService | ''))}
-        >
-          <option value="">— auswählen —</option>
-          {VOUCHER_SERVICES.map((v) => (
-            <option key={v.value} value={v.value}>{v.label}</option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        className="btn small secondary open-card-voucher"
-        disabled={locked || !voucher}
-        onClick={() => onOpenVoucher(row)}
-      >
-        Gutschein…
-      </button>
+      {/* The voucher's service and its dialog, only when paying by voucher. */}
+      {voucher && (
+        <>
+          <label className={fieldClass('open-card-voucher-service', shown.voucherService === '')}>
+            <span className="visually-hidden">Gutschein</span>
+            <select
+              value={shown.voucherService}
+              disabled={locked}
+              onChange={(e) => save(withVoucherService(shown, e.target.value as VoucherService | ''))}
+            >
+              <option value="">Leistung wählen</option>
+              {VOUCHER_SERVICES.map((v) => (
+                <option key={v.value} value={v.value}>{v.label}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="btn small secondary open-card-voucher"
+            disabled={locked}
+            onClick={() => onOpenVoucher(row)}
+          >
+            Gutschein…
+          </button>
+        </>
+      )}
 
       {error && <p role="alert" className="error open-card-error">{error}</p>}
     </article>

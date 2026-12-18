@@ -315,27 +315,58 @@ describe('OpenCards', () => {
     expect(props.onSelect).toHaveBeenCalledWith(row)
   })
 
-  it('Kamera is locked without video', () => {
+  it('Kamera is hidden without video', () => {
     renderCards([
       makeRow({ id: 1, extra_booking: 'none' }),
       makeRow({ id: 2, first_name: 'Ben', extra_booking: 'video' }),
     ])
 
-    expect(field('Kamera')).toBeDisabled()
+    expect(within(card()).queryByLabelText('Kamera')).not.toBeInTheDocument()
     expect(within(card('Ben Muster')).getByLabelText('Kamera')).toBeEnabled()
   })
 
-  it('Gutschein is locked unless paying by voucher', () => {
+  it('Gutschein is hidden unless paying by voucher', () => {
     renderCards([
       makeRow({ id: 1, payment_method: 'cash' }),
       makeRow({ id: 2, first_name: 'Ben', payment_method: 'voucher' }),
     ])
 
-    expect(field('Gutschein')).toBeDisabled()
-    expect(within(card()).getByRole('button', { name: 'Gutschein…' })).toBeDisabled()
+    expect(within(card()).queryByLabelText('Gutschein')).not.toBeInTheDocument()
+    expect(within(card()).queryByRole('button', { name: 'Gutschein…' })).not.toBeInTheDocument()
     const ben = card('Ben Muster')
     expect(within(ben).getByLabelText('Gutschein')).toBeEnabled()
     expect(within(ben).getByRole('button', { name: 'Gutschein…' })).toBeEnabled()
+  })
+
+  it('an empty field shows its label as its empty text', () => {
+    renderCards([makeRow({
+      tandem_master_id: null, extra_booking: 'video', camera_flyer_id: null,
+      payment_method: null,
+    })])
+
+    expect(field('Tandemmaster')).toHaveDisplayValue('Tandemmaster wählen')
+    expect(field('Kamera')).toHaveDisplayValue('Kameraflieger wählen')
+    expect(field('Zahlung')).toHaveDisplayValue('Zahlung wählen')
+    expect(field('Load')).toHaveAttribute('placeholder', 'Load')
+    for (const label of ['Tandemmaster', 'Kamera', 'Zahlung']) {
+      expect(field(label).closest('.field')).toHaveClass('is-empty')
+    }
+    expect(field('Leistung').closest('.field')).not.toHaveClass('is-empty')
+  })
+
+  it('an empty voucher service reads Leistung wählen', () => {
+    renderCards([makeRow({ payment_method: 'voucher', voucher_service: null })])
+
+    expect(field('Gutschein')).toHaveDisplayValue('Leistung wählen')
+    expect(field('Gutschein').closest('.field')).toHaveClass('is-empty')
+  })
+
+  it('the field labels are read out but not drawn', () => {
+    renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })])
+
+    for (const label of ['Load', 'Tandemmaster', 'Leistung', 'Kamera', 'Zuschlag', 'Zahlung', 'Gutschein']) {
+      expect(within(card()).getByText(label, { selector: 'span' })).toHaveClass('visually-hidden')
+    }
   })
 
   it('locks the fields until the prices are in', () => {

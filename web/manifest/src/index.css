@@ -759,16 +759,17 @@ col.col-action { width: 140px; }
   cursor: help;
 }
 
-/* Offen as editable cards (Einstellungen → layout). With no table header any
-   more, each control carries its own small label, and every card uses the same
-   columns so one field still sits under the same field all the way down:
+/* Offen as editable cards (Einstellungen → layout). No label row: a filled
+   field speaks for itself, an empty one reads its label in grey. Unused fields
+   are left out, but every field keeps its own column, so one field sits under
+   the same field all the way down:
    checkbox | six equal field columns | the action column. Line 1 is the guest
-   (Load in the first field column, the name across four, the price above
-   Gutschein, Kassieren above Gutschein…); line 2 the six fields. */
+   (Load and the name across five columns, the price above Gutschein,
+   Kassieren above Gutschein…); line 2 the fields. */
 .open-cards {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .open-cards + .manifest-table {
@@ -788,11 +789,11 @@ col.col-action { width: 140px; }
 
 .open-card {
   display: grid;
-  grid-template-columns: 24px repeat(6, minmax(0, 1fr)) 120px;
+  grid-template-columns: 20px repeat(6, minmax(0, 1fr)) 112px;
   column-gap: 12px;
-  row-gap: 6px;
+  row-gap: 2px;
   align-items: center;
-  padding: 10px 14px;
+  padding: 6px 12px;
   background: var(--panel-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -803,46 +804,48 @@ col.col-action { width: 140px; }
   background: var(--row-warn);
 }
 
-/* Spans both lines so line 2 starts under Load; nudged onto line 1's middle. */
 .open-card-check {
-  grid-row: 1 / span 2;
-  align-self: start;
+  grid-row: 1;
   width: 18px;
   height: 18px;
-  margin: 9px 0 0;
+  margin: 0;
+}
+
+/* Load right beside the name: the number and the guest read as one. */
+.open-card-head {
+  grid-column: 2 / span 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .open-card .field {
-  gap: 2px;
   min-width: 0;
-  font-size: 12px;
-  color: var(--text-quiet);
 }
 
-.open-card .field input,
-.open-card .field select {
-  width: 100%;
-  min-width: 0;
-  padding: 5px 8px;
-  font-size: 14px;
-}
-
-/* Scoped under .open-card so it outranks the global .field column further
-   down; on its own the label stacked Load above its input. */
+/* Scoped under .open-card so it outranks the global .field input. Unlike the
+   dropdowns it keeps a light border: it has no ▾, and an empty box without
+   one would read as the word "Load". */
 .open-card .open-card-load {
-  grid-column: 2;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
+  flex: none;
 }
 
 .open-card .open-card-load input {
-  width: 80px;
+  width: 64px;
+  padding: 3px 8px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.open-card .open-card-load input:hover:not(:disabled) {
+  border-color: var(--control-border);
 }
 
 .open-card-guest {
-  grid-column: 3 / span 4;
   min-width: 0;
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 
@@ -853,7 +856,7 @@ col.col-action { width: 140px; }
   border: 0;
   background: none;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-h);
   text-align: left;
   cursor: pointer;
@@ -870,11 +873,14 @@ col.col-action { width: 140px; }
 }
 
 .open-card-facts {
+  font-size: 13px;
   color: var(--text-quiet);
 }
 
 .open-card-price {
   grid-column: 7;
+  font-size: 15px;
+  font-weight: 600;
   text-align: right;
 }
 
@@ -891,24 +897,77 @@ col.col-action { width: 140px; }
   justify-content: center;
 }
 
-.open-card-field,
-.open-card-voucher {
-  align-self: end;
+.open-card-action {
+  grid-row: 1;
 }
 
-/* Same tone as .field-hint.warn; the reason is the tooltip. */
+/* As tall as the dropdowns beside it, so a voucher card is no taller. */
+.open-card-voucher {
+  grid-row: 2;
+  height: 28px;
+  padding-block: 0;
+}
+
+/* Fixed columns, so a left-out field leaves its gap instead of pulling the
+   next one under it. */
+.open-card-field {
+  grid-row: 2;
+}
+
+.open-card-master { grid-column: 2; }
+.open-card-booking { grid-column: 3; }
+.open-card-flyer { grid-column: 4; }
+.open-card-surcharge { grid-column: 5; }
+.open-card-payment { grid-column: 6; }
+.open-card-voucher-service { grid-column: 7; }
+
+/* Quiet dropdowns: the value and the ▾ without a box. The border comes back
+   on hover, the app's focus ring on focus. A locked dropdown still takes the
+   global :disabled look further down. */
+.open-card .field select {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 3px 4px;
+  font-size: 14px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.open-card .field select:hover:not(:disabled) {
+  border-color: var(--control-border);
+}
+
+/* The open list keeps its own colors: the dropdown above is see-through and
+   may be grey. */
+.open-card .field select option,
+.open-card .field select optgroup {
+  color: var(--text);
+  background: var(--panel-bg);
+}
+
+.open-card .field.is-empty select {
+  color: var(--text-quiet);
+}
+
+/* Same tone as .field-hint.warn; the reason is the tooltip. Kept after
+   .is-empty: a missing flyer is both. */
 .open-card .field.warn {
-  color: var(--warn-text);
-  font-weight: 600;
   cursor: help;
 }
 
 .open-card .field.warn select {
+  color: var(--warn-text);
+  font-weight: 600;
   border-color: var(--warn-text);
 }
 
 .open-card-error {
   grid-column: 2 / -1;
+  grid-row: 3;
   margin: 0;
   font-size: 13px;
 }

@@ -23,6 +23,7 @@ export interface CrewSelectProps {
   dayIds: Set<number>
   dayLabel: string // 'Heute' or 'An diesem Tag'
   disabled?: boolean
+  emptyLabel?: string // what the dropdown reads with nobody picked
   'aria-describedby'?: string
   'aria-label'?: string
   onChange: (value: number | '') => void
@@ -32,7 +33,7 @@ export interface CrewSelectProps {
 // day. Those stand first, so the common pick is the top of the list; the full
 // list follows for whoever steps in.
 export default function CrewSelect({
-  id, value, items, dayIds, dayLabel, disabled, onChange, ...aria
+  id, value, items, dayIds, dayLabel, disabled, emptyLabel = '— auswählen —', onChange, ...aria
 }: CrewSelectProps) {
   // Ids of people no longer in the crew list are ignored: nothing to show.
   const onDay = items.filter((item) => dayIds.has(item.id))
@@ -51,7 +52,7 @@ export default function CrewSelect({
       aria-label={aria['aria-label']}
       onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
     >
-      <option value="">— auswählen —</option>
+      <option value="">{emptyLabel}</option>
       {onDay.length > 0 ? (
         <>
           <optgroup label={dayLabel}>{onDay.map(option)}</optgroup>

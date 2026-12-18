@@ -104,6 +104,9 @@ function renderCards(rows: Registration[], overrides: Partial<CardsTestProps> = 
 
 const card = (name = 'Anna Muster') => screen.getByRole('article', { name })
 const field = (label: string) => within(card()).getByLabelText(label)
+// One choice of a card's icon slider (Leistung, Zahlung).
+const pick = (group: string, option: string, name = 'Anna Muster') =>
+  within(within(card(name)).getByRole('radiogroup', { name: group })).getByRole('radio', { name: option })
 const collectButton = () => within(card()).getByRole('button', { name: 'Anna Muster kassieren' })
 
 interface Deferred {
@@ -141,7 +144,7 @@ describe('OpenCards', () => {
     const user = userEvent.setup()
     renderCards([makeRow({ extra_booking: 'video', camera_flyer_id: 3 })])
 
-    await user.selectOptions(field('Leistung'), 'nur Sprung')
+    await user.click(pick('Leistung', 'nur Sprung'))
 
     expect(patch).toHaveBeenCalledWith(1, { extra_booking: 'none', camera_flyer_id: null })
     await waitFor(() => expect(collectButton()).toBeEnabled())
@@ -153,7 +156,7 @@ describe('OpenCards', () => {
       payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
     })])
 
-    await user.selectOptions(field('Gutschein'), 'Sprung+Video')
+    await user.selectOptions(field('Gutschein-Leistung'), 'Sprung+Video')
 
     expect(patch).toHaveBeenCalledWith(1, { voucher_service: 'jump_video', extra_booking: 'video' })
     await waitFor(() => expect(collectButton()).toBeEnabled())
@@ -165,7 +168,7 @@ describe('OpenCards', () => {
     const row = makeRow()
     renderCards([row])
 
-    await user.selectOptions(field('Leistung'), 'Video')
+    await user.click(pick('Leistung', 'Video'))
     await user.selectOptions(field('Kamera'), 'Maier')
 
     expect(patch).toHaveBeenCalledTimes(1)
@@ -187,14 +190,14 @@ describe('OpenCards', () => {
       voucher_payment_method: 'cash', price: 120,
     })])
 
-    await user.selectOptions(field('Zahlung'), 'Bar')
+    await user.click(pick('Zahlung', 'Bar'))
 
     expect(confirm).toHaveBeenCalledWith('Gutschein 12345 von Anna Muster entfernen und auf Bar umstellen?')
     expect(patch).not.toHaveBeenCalled()
-    expect(field('Zahlung')).toHaveValue('voucher')
+    expect(pick('Zahlung', 'Gutschein')).toBeChecked()
 
     confirm.mockReturnValue(true)
-    await user.selectOptions(field('Zahlung'), 'Bar')
+    await user.click(pick('Zahlung', 'Bar'))
 
     expect(patch).toHaveBeenCalledWith(1, {
       payment_method: 'cash',
@@ -213,7 +216,7 @@ describe('OpenCards', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderCards([makeRow({ payment_method: 'voucher' })])
 
-    await user.selectOptions(field('Zahlung'), 'Karte')
+    await user.click(pick('Zahlung', 'Karte'))
 
     expect(confirm).not.toHaveBeenCalled()
     expect(patch).toHaveBeenCalledWith(1, { payment_method: 'card' })
@@ -225,7 +228,7 @@ describe('OpenCards', () => {
     const row = makeRow()
     const { props } = renderCards([row])
 
-    await user.selectOptions(field('Zahlung'), 'Gutschein')
+    await user.click(pick('Zahlung', 'Gutschein'))
 
     expect(patch).toHaveBeenCalledWith(1, { payment_method: 'voucher' })
     expect(props.onOpenVoucher).toHaveBeenCalledWith(row)
@@ -331,10 +334,10 @@ describe('OpenCards', () => {
       makeRow({ id: 2, first_name: 'Ben', payment_method: 'voucher' }),
     ])
 
-    expect(within(card()).queryByLabelText('Gutschein')).not.toBeInTheDocument()
+    expect(within(card()).queryByLabelText('Gutschein-Leistung')).not.toBeInTheDocument()
     expect(within(card()).queryByRole('button', { name: 'Gutschein…' })).not.toBeInTheDocument()
     const ben = card('Ben Muster')
-    expect(within(ben).getByLabelText('Gutschein')).toBeEnabled()
+    expect(within(ben).getByLabelText('Gutschein-Leistung')).toBeEnabled()
     expect(within(ben).getByRole('button', { name: 'Gutschein…' })).toBeEnabled()
   })
 
@@ -346,34 +349,70 @@ describe('OpenCards', () => {
 
     expect(field('Tandemmaster')).toHaveDisplayValue('Tandemmaster wählen')
     expect(field('Kamera')).toHaveDisplayValue('Kameraflieger wählen')
-    expect(field('Zahlung')).toHaveDisplayValue('Zahlung wählen')
+    for (const option of ['Bar', 'Karte', 'Gutschein']) {
+      expect(pick('Zahlung', option)).not.toBeChecked()
+    }
     expect(field('Load')).toHaveAttribute('placeholder', 'Load')
-    for (const label of ['Tandemmaster', 'Kamera', 'Zahlung']) {
+    for (const label of ['Tandemmaster', 'Kamera']) {
       expect(field(label).closest('.field')).toHaveClass('is-empty')
     }
-    expect(field('Leistung').closest('.field')).not.toHaveClass('is-empty')
   })
 
   it('an empty voucher service reads Leistung wählen', () => {
     renderCards([makeRow({ payment_method: 'voucher', voucher_service: null })])
 
-    expect(field('Gutschein')).toHaveDisplayValue('Leistung wählen')
-    expect(field('Gutschein').closest('.field')).toHaveClass('is-empty')
+    expect(field('Gutschein-Leistung')).toHaveDisplayValue('Leistung wählen')
+    expect(field('Gutschein-Leistung').closest('.field')).toHaveClass('is-empty')
   })
 
   it('the field labels are read out but not drawn', () => {
     renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })])
 
-    for (const label of ['Load', 'Tandemmaster', 'Leistung', 'Kamera', 'Zuschlag', 'Zahlung', 'Gutschein']) {
+    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Gutschein-Leistung']) {
       expect(within(card()).getByText(label, { selector: 'span' })).toHaveClass('visually-hidden')
     }
+  })
+
+  it('Leistung and Zahlung are icon sliders, the text only as a tooltip', () => {
+    renderCards([makeRow({ extra_booking: 'video', payment_method: 'cash' })])
+
+    const booking = within(card()).getByRole('radiogroup', { name: 'Leistung' })
+    expect(within(booking).getAllByRole('radio').map((r) => r.getAttribute('value')))
+      .toEqual(['none', 'video', 'video_photo'])
+    const payment = within(card()).getByRole('radiogroup', { name: 'Zahlung' })
+    expect(within(payment).getAllByRole('radio').map((r) => r.getAttribute('value')))
+      .toEqual(['cash', 'card', 'voucher'])
+
+    expect(pick('Leistung', 'Video')).toBeChecked()
+    expect(pick('Leistung', 'nur Sprung')).not.toBeChecked()
+    expect(pick('Zahlung', 'Bar')).toBeChecked()
+    for (const text of ['nur Sprung', 'Video', 'Video + Foto', 'Bar', 'Karte', 'Gutschein']) {
+      const tip = within(card()).getByText(text, { selector: '.segmented-tip' })
+      expect(tip).toHaveAttribute('aria-hidden', 'true')
+      expect(tip.closest('label')?.querySelector('svg')).not.toBeNull()
+    }
+  })
+
+  it('clicking the picked choice again sends nothing', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow({ extra_booking: 'none', payment_method: 'cash' })])
+
+    await user.click(pick('Zahlung', 'Bar'))
+    await user.click(pick('Leistung', 'nur Sprung'))
+
+    expect(patch).not.toHaveBeenCalled()
   })
 
   it('locks the fields until the prices are in', () => {
     renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })], { prices: null })
 
-    for (const label of ['Load', 'Tandemmaster', 'Leistung', 'Kamera', 'Zuschlag', 'Zahlung', 'Gutschein']) {
+    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Gutschein-Leistung']) {
       expect(field(label)).toBeDisabled()
+    }
+    for (const group of ['Leistung', 'Zahlung']) {
+      for (const radio of within(within(card()).getByRole('radiogroup', { name: group })).getAllByRole('radio')) {
+        expect(radio).toBeDisabled()
+      }
     }
     expect(within(card()).getByRole('button', { name: 'Gutschein…' })).toBeDisabled()
   })

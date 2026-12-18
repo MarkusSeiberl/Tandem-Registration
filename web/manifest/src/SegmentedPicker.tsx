@@ -1,0 +1,60 @@
+import { useId } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+
+export interface SegmentOption<T extends string> {
+  value: T
+  label: string // the tooltip, and the radio's name for screen readers
+  icon: ReactNode
+}
+
+export interface SegmentedPickerProps<T extends string> {
+  label: string // names the group
+  value: T | '' // '' when nothing is picked yet
+  options: SegmentOption<T>[]
+  disabled?: boolean
+  className?: string
+  onChange: (value: T) => void
+}
+
+// A few choices as one row of icons; the picked one sits on a thumb that
+// slides over to the next pick. Radios underneath, so Tab and the arrow keys
+// work as in any radio group. The text shows only as a tooltip, on hover or
+// keyboard focus.
+export default function SegmentedPicker<T extends string>({
+  label, value, options, disabled, className, onChange,
+}: SegmentedPickerProps<T>) {
+  const name = useId()
+  const picked = options.findIndex((o) => o.value === value)
+  const style = { '--segments': options.length, '--picked': picked } as CSSProperties
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      className={className ? `segmented ${className}` : 'segmented'}
+      style={style}
+    >
+      {picked >= 0 && <span className="segmented-thumb" aria-hidden="true" />}
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className={o.value === value ? 'segmented-option picked' : 'segmented-option'}
+        >
+          <input
+            type="radio"
+            className="visually-hidden"
+            name={name}
+            value={o.value}
+            checked={o.value === value}
+            disabled={disabled}
+            aria-label={o.label}
+            onChange={() => onChange(o.value)}
+          />
+          {o.icon}
+          <span className="segmented-tip" aria-hidden="true">{o.label}</span>
+        </label>
+      ))}
+    </div>
+  )
+}

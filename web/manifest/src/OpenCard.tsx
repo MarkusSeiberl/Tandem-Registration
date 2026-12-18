@@ -1,18 +1,23 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import type {
   ExtraBooking, PaymentMethod, Prices, Registration, StammdatenItem, VoucherService,
   WeightSurcharge,
 } from './api'
+import {
+  CardIcon, CashIcon, JumpIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
+} from './ChoiceIcons'
 import CrewSelect from './CrewSelect'
 import {
-  EXTRA_BOOKINGS, PAYMENT_METHODS, VOUCHER_SERVICES, WEIGHT_SURCHARGES, paymentLabel,
-  voucherServiceLabel,
+  EXTRA_BOOKINGS, VOUCHER_SERVICES, WEIGHT_SURCHARGES, paymentLabel, voucherServiceLabel,
 } from './labels'
 import { formatEuro, surchargeForWeight } from './pricing'
 import {
   cameraFlyerAllowed, editOf, fieldsToSave, showsVoucher, storedVerdict, withVoucherService,
 } from './rowRules'
 import type { RowEdit } from './rowRules'
+import SegmentedPicker from './SegmentedPicker'
+import type { SegmentOption } from './SegmentedPicker'
 import type { RowSaver } from './useRowSaver'
 import { voucherWarningText } from './voucher'
 
@@ -32,6 +37,20 @@ export interface OpenCardProps {
   saver: RowSaver
   busy: boolean
 }
+
+// The icon sliders' choices: the labels' texts, each with its picture.
+const BOOKING_ICONS: Record<ExtraBooking, ReactNode> = {
+  none: <JumpIcon />, video: <VideoIcon />, video_photo: <VideoPhotoIcon />,
+}
+const BOOKING_CHOICES: SegmentOption<ExtraBooking>[] =
+  EXTRA_BOOKINGS.map((b) => ({ ...b, icon: BOOKING_ICONS[b.value] }))
+
+// Bar and Karte first: the common case. Gutschein last, where its dialog opens.
+const PAYMENT_CHOICES: SegmentOption<PaymentMethod>[] = [
+  { value: 'cash', label: paymentLabel('cash'), icon: <CashIcon /> },
+  { value: 'card', label: paymentLabel('card'), icon: <CardIcon /> },
+  { value: 'voucher', label: paymentLabel('voucher'), icon: <VoucherIcon /> },
+]
 
 // Same wording as the detail screen's hint under Gewichtszuschlag.
 function surchargeHint(weightKg: number, fromWeight: WeightSurcharge): string {
@@ -203,18 +222,14 @@ export default function OpenCard({
           onChange={(v) => save({ ...shown, tandemMasterId: v })}
         />
       </label>
-      <label className={fieldClass('open-card-booking', false)}>
-        <span className="visually-hidden">Leistung</span>
-        <select
-          value={shown.extraBooking}
-          disabled={locked}
-          onChange={(e) => save({ ...shown, extraBooking: e.target.value as ExtraBooking })}
-        >
-          {EXTRA_BOOKINGS.map((x) => (
-            <option key={x.value} value={x.value}>{x.label}</option>
-          ))}
-        </select>
-      </label>
+      <SegmentedPicker
+        className="open-card-field open-card-booking"
+        label="Leistung"
+        value={shown.extraBooking}
+        options={BOOKING_CHOICES}
+        disabled={locked}
+        onChange={(v) => save({ ...shown, extraBooking: v })}
+      />
       {/* Only where the booking takes a flyer: a greyed box tells nothing. */}
       {allowsFlyer && (
         <label
@@ -253,25 +268,20 @@ export default function OpenCard({
           ))}
         </select>
       </label>
-      <label className={fieldClass('open-card-payment', shown.paymentMethod === '')}>
-        <span className="visually-hidden">Zahlung</span>
-        <select
-          value={shown.paymentMethod}
-          disabled={locked}
-          onChange={(e) => pickPayment(e.target.value as PaymentMethod)}
-        >
-          {/* Only for a row that has none yet; nobody picks "no payment". */}
-          {shown.paymentMethod === '' && <option value="" disabled>Zahlung wählen</option>}
-          {PAYMENT_METHODS.map((p) => (
-            <option key={p.value} value={p.value}>{p.label}</option>
-          ))}
-        </select>
-      </label>
+      {/* A row with no payment yet shows none of the three picked. */}
+      <SegmentedPicker
+        className="open-card-field open-card-payment"
+        label="Zahlung"
+        value={shown.paymentMethod}
+        options={PAYMENT_CHOICES}
+        disabled={locked}
+        onChange={pickPayment}
+      />
       {/* The voucher's service and its dialog, only when paying by voucher. */}
       {voucher && (
         <>
           <label className={fieldClass('open-card-voucher-service', shown.voucherService === '')}>
-            <span className="visually-hidden">Gutschein</span>
+            <span className="visually-hidden">Gutschein-Leistung</span>
             <select
               value={shown.voucherService}
               disabled={locked}

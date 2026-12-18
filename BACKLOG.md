@@ -25,6 +25,9 @@ item once it exists, and tick the item when it is merged.
   `web/manifest/src/App.tsx` asks, then calls `history.back()`, whose
   `popstate` handler asks again. Fix: skip the second question once the first
   was answered; add a test that counts the questions.
+- [ ] **Split the bill** – let a guest pay one bill with more than one
+  payment method (for example part cash, part card). Open: where the split
+  is entered, and how the Bar/Karte totals and the Tagesabschluss count it.
 
 ## Done
 

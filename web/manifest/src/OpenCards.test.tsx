@@ -450,8 +450,10 @@ describe('OpenCards', () => {
       voucher_service: 'jump', voucher_list_service: 'jump_video',
     })])
 
-    const flag = within(card()).getByLabelText('Laut Liste: Sprung+Video')
-    expect(flag).toHaveTextContent('⚠')
+    const flag = within(card()).getByRole('img', { name: 'Laut Liste: Sprung+Video' })
+    // A drawn warning sign, not the ⚠ character.
+    expect(flag.querySelector('svg')).not.toBeNull()
+    expect(flag).not.toHaveTextContent('⚠')
     expect(flag).toHaveAttribute('title', 'Laut Liste: Sprung+Video')
     expect(card()).toHaveClass('voucher-flagged')
   })
@@ -462,7 +464,7 @@ describe('OpenCards', () => {
       voucher_service: 'jump_video', voucher_list_service: 'jump_video', extra_booking: 'video',
     })])
 
-    expect(within(card()).queryByText('⚠')).not.toBeInTheDocument()
+    expect(card().querySelector('.voucher-flag')).toBeNull()
     expect(card()).not.toHaveClass('voucher-flagged')
   })
 

@@ -19,6 +19,7 @@ import type { RowEdit } from './rowRules'
 import SegmentedPicker from './SegmentedPicker'
 import type { SegmentOption } from './SegmentedPicker'
 import type { RowSaver } from './useRowSaver'
+import WarnIcon from './WarnIcon'
 import { voucherWarningText } from './voucher'
 
 export interface OpenCardProps {
@@ -69,7 +70,7 @@ function surchargeHint(weightKg: number, fromWeight: WeightSurcharge): string {
   }`
 }
 
-// Why the card carries a ⚠: the club's list rejects the voucher, or it names a
+// Why the card carries a warning sign: the club's list rejects the voucher, or it names a
 // different service than the row says the voucher covers. Not for a price
 // difference: nearly every voucher bought before the last price rise has one.
 function voucherFlags(row: Registration): string[] {
@@ -190,8 +191,8 @@ export default function OpenCard({
         </label>
         <div className="open-card-guest">
           {flag && (
-            <span className="voucher-flag" title={flag} aria-label={flag}>
-              ⚠
+            <span className="voucher-flag open-card-flag" role="img" title={flag} aria-label={flag}>
+              <WarnIcon size={16} />
             </span>
           )}
           <button type="button" className="open-card-name" onClick={() => onSelect(row)}>

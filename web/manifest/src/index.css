@@ -771,7 +771,7 @@ col.col-action { width: 140px; }
    the same field all the way down:
    checkbox | guest | crew | service | money | price | actions
    Line 1: Load + name, Tandemmaster, Leistung, Zuschlag, price, Kassieren.
-   Line 2: age · weight, Kamera, Gutschein-Leistung, Zahlung, Gutschein….
+   Line 2: age · weight, Kamera, Gutschein-Leistung, Bar/Karte, the voucher chip.
    The pairs stack on purpose: the flyer under the master, and what the
    voucher covers under what is booked. Zahlung always shows, so line 2 is
    never empty. */
@@ -799,7 +799,7 @@ col.col-action { width: 140px; }
 
 .open-card {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 90px 112px;
+  grid-template-columns: 20px minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 90px 140px;
   column-gap: 24px;
   row-gap: 8px;
   align-items: center;
@@ -927,6 +927,80 @@ col.col-action { width: 140px; }
   grid-row: 2;
   height: 28px;
   padding-block: 0;
+}
+
+/* The voucher in the action column: its number as a chip that opens the
+   dialog, with × to remove it. Filled like the slider track, no outline.
+   "+ Gutschein" where there is none stays plain text until hovered: an
+   offer, quieter than the voucher a guest actually has. */
+.voucher-chip {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  overflow: hidden;
+  color: var(--text-h);
+  background: var(--seg-track);
+  border: 0;
+  border-radius: 8px;
+}
+
+.voucher-chip button,
+.voucher-chip.voucher-chip-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.voucher-chip .voucher-chip-open {
+  flex: 1;
+  min-width: 0;
+}
+
+.voucher-chip-open span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voucher-chip .voucher-chip-remove {
+  flex: none;
+  padding: 0 8px;
+  color: var(--text-quiet);
+}
+
+.voucher-chip button:hover:not(:disabled),
+.voucher-chip.voucher-chip-add:hover:not(:disabled) {
+  color: var(--text-h);
+  background: var(--seg-thumb);
+}
+
+.voucher-chip button:focus-visible,
+.voucher-chip.voucher-chip-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.voucher-chip button:disabled,
+.voucher-chip.voucher-chip-add:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.voucher-chip.voucher-chip-add {
+  justify-content: center;
+  color: var(--text-quiet);
+}
+
+/* On its way out: struck through until Bar or Karte is picked beside it. */
+.voucher-chip.leaving .voucher-chip-open span {
+  text-decoration: line-through;
 }
 
 /* Fixed cells, so a left-out field leaves its gap instead of pulling the

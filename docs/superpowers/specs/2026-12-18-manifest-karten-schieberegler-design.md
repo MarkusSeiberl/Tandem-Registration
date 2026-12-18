@@ -59,3 +59,31 @@ Gabriel Danninger ▾   [🪂│📹│📹📷]   ·   kein Zuschlag ▾   [�
 - The dropdown's empty option could clear the voucher service. To keep that,
   clicking the picked Gutschein-Leistung again clears it. In the other two
   sliders that click does nothing.
+
+## Follow-up (approved 2026-12-18): the voucher as a chip
+
+```
+… kein Zuschlag ▾   270 €  [Kassieren]
+  [💵│💳]                  [+ Gutschein]          ← no voucher
+… kein Zuschlag ▾     0 €  [Kassieren]
+                           [🎁 T-2026-114  ×]     ← voucher, fully covered
+```
+
+- Zahlung keeps only Bar and Karte: where the money goes. Without a voucher
+  that is the whole bill (`payment_method`). With one it is the till for
+  what the voucher leaves (`voucher_payment_method`, as on the detail
+  screen). It is hidden while the voucher covers everything.
+- "+ Gutschein" switches the row to voucher. A Bar or Karte already picked
+  becomes the till for the rest, and the dialog opens when there is no
+  number yet.
+- The chip shows the number and opens the dialog. Its × removes the voucher:
+  - With a till picked, it asks "… entfernen und auf Bar umstellen?" and
+    falls back to that till.
+  - Without one, the Bar/Karte slider appears. The pick there removes the
+    voucher, after the same question. The × turns into "Entfernen
+    abbrechen" meanwhile.
+
+  The server takes no "no payment", so a voucher never goes without a till.
+- Kassieren still asks for the till only when none is picked.
+- Rejected: a gift-icon switch beside Bar/Karte (a checkbox in disguise,
+  without the number), and keeping Gutschein in the slider (no split).

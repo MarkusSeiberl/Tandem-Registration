@@ -1323,9 +1323,9 @@ describe('List', () => {
       vi.mocked(api.list).mockResolvedValue([row])
       renderList({ date: '2026-07-09' })
       const anna = await screen.findByRole('article', { name: 'Anna Muster' })
-      await waitFor(() => expect(within(anna).getByRole('button', { name: 'Gutschein…' })).toBeEnabled())
+      await waitFor(() => expect(within(anna).getByRole('button', { name: 'Gutschein 26-001' })).toBeEnabled())
 
-      await user.click(within(anna).getByRole('button', { name: 'Gutschein…' }))
+      await user.click(within(anna).getByRole('button', { name: 'Gutschein 26-001' }))
       expect(within(screen.getByRole('dialog')).getByLabelText('Gutschein-Nr.')).toHaveValue('26-001')
 
       vi.mocked(api.list).mockResolvedValue([{ ...row, paid_at: '2026-07-09T12:00:00.000Z' }])

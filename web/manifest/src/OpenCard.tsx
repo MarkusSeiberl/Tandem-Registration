@@ -1,19 +1,21 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type {
-  ExtraBooking, PaymentMethod, Prices, Registration, StammdatenItem, VoucherService,
+  CollectedVia, ExtraBooking, Prices, Registration, StammdatenItem, VoucherService,
   WeightSurcharge,
 } from './api'
 import {
-  CardIcon, CashIcon, JumpIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
+  CardIcon, CashIcon, JumpIcon, UndoIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
 } from './ChoiceIcons'
+import CloseIcon from './CloseIcon'
 import CrewSelect from './CrewSelect'
 import {
   EXTRA_BOOKINGS, VOUCHER_SERVICES, WEIGHT_SURCHARGES, paymentLabel, voucherServiceLabel,
 } from './labels'
 import { formatEuro, surchargeForWeight } from './pricing'
 import {
-  cameraFlyerAllowed, editOf, fieldsToSave, showsVoucher, storedVerdict, withVoucherService,
+  cameraFlyerAllowed, dueOf, editOf, fieldsToSave, showsVoucher, storedVerdict,
+  voucherTillApplies, withVoucherService,
 } from './rowRules'
 import type { RowEdit } from './rowRules'
 import SegmentedPicker from './SegmentedPicker'
@@ -46,11 +48,11 @@ const BOOKING_ICONS: Record<ExtraBooking, ReactNode> = {
 const BOOKING_CHOICES: SegmentOption<ExtraBooking>[] =
   EXTRA_BOOKINGS.map((b) => ({ ...b, icon: BOOKING_ICONS[b.value] }))
 
-// Bar and Karte first: the common case. Gutschein last, where its dialog opens.
-const PAYMENT_CHOICES: SegmentOption<PaymentMethod>[] = [
+// Where the money goes: the whole bill, or with a voucher whatever it leaves
+// to pay. The voucher itself is the chip in the action column.
+const TILL_CHOICES: SegmentOption<CollectedVia>[] = [
   { value: 'cash', label: paymentLabel('cash'), icon: <CashIcon /> },
   { value: 'card', label: paymentLabel('card'), icon: <CardIcon /> },
-  { value: 'voucher', label: paymentLabel('voucher'), icon: <VoucherIcon /> },
 ]
 
 // What a voucher covers, drawn like the booking it stands under: Sprung is
@@ -99,6 +101,8 @@ export default function OpenCard({
   // The load number being typed. Held apart from the row so a live refresh
   // cannot overwrite digits mid-entry; null when nothing is being typed.
   const [loadDraft, setLoadDraft] = useState<string | null>(null)
+  // The voucher is on its way out and waits for Bar or Karte to fall back on.
+  const [leaving, setLeaving] = useState(false)
 
   // Once the row's last save has answered, the row is the truth again: the
   // server's values on success, the stored ones after a failure.
@@ -119,6 +123,15 @@ export default function OpenCard({
   const surchargeFromWeight = surchargeForWeight(row.weight_kg)
   const surchargeDeviates = shown.weightSurcharge !== surchargeFromWeight
   const voucher = showsVoucher(shown)
+  const leavingVoucher = leaving && voucher
+  // With a voucher, Bar/Karte is only a question once something is left to pay,
+  // or while the voucher is being removed. Before the prices are in it shows,
+  // locked like every other field.
+  const due = prices ? dueOf(shown, storedVerdict(row), prices) : null
+  const tillShown = !voucher || leavingVoucher || due === null || voucherTillApplies(shown, due)
+  const till: CollectedVia | '' = leavingVoucher
+    ? ''
+    : shown.paymentMethod === 'voucher' ? shown.voucherPaymentMethod : shown.paymentMethod
   const error = saver.error(row.id)
   const flag = voucherFlags(row).join(' ')
 
@@ -141,17 +154,39 @@ export default function OpenCard({
     save({ ...shown, loadNumber: next })
   }
 
-  function pickPayment(next: PaymentMethod) {
-    // Leaving the voucher clears its number and everything that came with it,
-    // which nobody wants by a slip on a dropdown.
-    if (shown.paymentMethod === 'voucher' && next !== 'voucher' && row.voucher_number) {
+  function pickTill(next: CollectedVia) {
+    if (leavingVoucher) leaveVoucher(next)
+    else if (voucher) save({ ...shown, voucherPaymentMethod: next })
+    else save({ ...shown, paymentMethod: next })
+  }
+
+  // Leaving the voucher clears its number and everything that came with it,
+  // which nobody wants by a slip; the question names what it falls back to.
+  function leaveVoucher(next: CollectedVia) {
+    if (row.voucher_number) {
       const ok = window.confirm(
         `Gutschein ${row.voucher_number} von ${name} entfernen und auf ${paymentLabel(next)} umstellen?`,
       )
       if (!ok) return
     }
+    setLeaving(false)
     save({ ...shown, paymentMethod: next })
-    if (next === 'voucher' && !row.voucher_number) onOpenVoucher(row)
+  }
+
+  // The server takes no "no payment", so a voucher only goes with a till to
+  // fall back on: the one already picked for the rest, or one picked now.
+  function removeVoucher() {
+    if (shown.voucherPaymentMethod !== '') leaveVoucher(shown.voucherPaymentMethod)
+    else setLeaving(true)
+  }
+
+  // A Bar or Karte already picked pays whatever the voucher leaves.
+  function addVoucher() {
+    const keptTill = shown.paymentMethod === 'cash' || shown.paymentMethod === 'card'
+      ? shown.paymentMethod
+      : shown.voucherPaymentMethod
+    save({ ...shown, paymentMethod: 'voucher', voucherPaymentMethod: keptTill })
+    if (!row.voucher_number) onOpenVoucher(row)
   }
 
   // A field's class: its own column (kept on every card, so the fields line
@@ -278,39 +313,66 @@ export default function OpenCard({
           ))}
         </select>
       </label>
-      {/* A row with no payment yet shows none of the three picked. */}
-      <SegmentedPicker
-        className="open-card-field open-card-payment"
-        label="Zahlung"
-        value={shown.paymentMethod}
-        options={PAYMENT_CHOICES}
-        disabled={locked}
-        onChange={pickPayment}
-      />
-      {/* The voucher's service and its dialog, only when paying by voucher. */}
+      {/* A row with no payment yet shows neither picked. */}
+      {tillShown && (
+        <SegmentedPicker
+          className="open-card-field open-card-payment"
+          label="Zahlung"
+          value={till}
+          options={TILL_CHOICES}
+          disabled={locked}
+          onChange={pickTill}
+        />
+      )}
+      {/* The voucher's service, only when paying by voucher. Straight below
+          Leistung, with the same pictures: what is booked over what the
+          voucher covers. Clicking the picked one again clears it, as the
+          dropdown's empty option did. */}
       {voucher && (
-        <>
-          {/* Straight below Leistung, with the same pictures: what is booked
-              over what the voucher covers. Clicking the picked one again
-              clears it, as the dropdown's empty option did. */}
-          <SegmentedPicker
-            className="open-card-field open-card-voucher-service"
-            label="Gutschein-Leistung"
-            value={shown.voucherService}
-            options={VOUCHER_CHOICES}
-            disabled={locked}
-            onChange={(v) => save(withVoucherService(shown, v))}
-            onClear={() => save(withVoucherService(shown, ''))}
-          />
+        <SegmentedPicker
+          className="open-card-field open-card-voucher-service"
+          label="Gutschein-Leistung"
+          value={shown.voucherService}
+          options={VOUCHER_CHOICES}
+          disabled={locked}
+          onChange={(v) => save(withVoucherService(shown, v))}
+          onClear={() => save(withVoucherService(shown, ''))}
+        />
+      )}
+      {/* The voucher as a chip: its number opens the dialog, × removes it. */}
+      {voucher ? (
+        <div className={leavingVoucher ? 'open-card-voucher voucher-chip leaving' : 'open-card-voucher voucher-chip'}>
           <button
             type="button"
-            className="btn small secondary open-card-voucher"
+            className="voucher-chip-open"
             disabled={locked}
             onClick={() => onOpenVoucher(row)}
+            aria-label={row.voucher_number ? `Gutschein ${row.voucher_number}` : 'Gutschein…'}
+            title={row.voucher_number ? `Gutschein ${row.voucher_number}` : 'Gutschein-Nummer eintragen'}
           >
-            Gutschein…
+            <VoucherIcon />
+            <span>{row.voucher_number ?? 'Gutschein…'}</span>
           </button>
-        </>
+          <button
+            type="button"
+            className="voucher-chip-remove"
+            disabled={locked}
+            onClick={leavingVoucher ? () => setLeaving(false) : removeVoucher}
+            aria-label={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
+            title={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
+          >
+            {leavingVoucher ? <UndoIcon /> : <CloseIcon size={14} />}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="open-card-voucher voucher-chip voucher-chip-add"
+          disabled={locked}
+          onClick={addVoucher}
+        >
+          + Gutschein
+        </button>
       )}
 
       {error && <p role="alert" className="error open-card-error">{error}</p>}

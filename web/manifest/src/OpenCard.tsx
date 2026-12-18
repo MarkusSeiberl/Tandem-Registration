@@ -52,6 +52,14 @@ const PAYMENT_CHOICES: SegmentOption<PaymentMethod>[] = [
   { value: 'voucher', label: paymentLabel('voucher'), icon: <VoucherIcon /> },
 ]
 
+// What a voucher covers, drawn like the booking it stands under: Sprung is
+// nur Sprung, Sprung+Video is Video, and so on.
+const VOUCHER_ICONS: Record<VoucherService, ReactNode> = {
+  jump: <JumpIcon />, jump_video: <VideoIcon />, jump_video_photo: <VideoPhotoIcon />,
+}
+const VOUCHER_CHOICES: SegmentOption<VoucherService>[] =
+  VOUCHER_SERVICES.map((v) => ({ ...v, icon: VOUCHER_ICONS[v.value] }))
+
 // Same wording as the detail screen's hint under Gewichtszuschlag.
 function surchargeHint(weightKg: number, fromWeight: WeightSurcharge): string {
   return `${weightKg} kg — ${
@@ -188,10 +196,11 @@ export default function OpenCard({
           )}
           <button type="button" className="open-card-name" onClick={() => onSelect(row)}>
             {name}
-          </button>{' '}
-          <span className="open-card-facts">({row.age} J. · {row.weight_kg} kg)</span>
+          </button>
         </div>
       </div>
+      {/* Under the name, on line 2, where the name column has room. */}
+      <span className="open-card-facts">{row.age} J. · {row.weight_kg} kg</span>
       {/* A manual price stays put whatever the booking says, so it is marked. */}
       <span
         className={row.price_override ? 'numeral open-card-price price-override' : 'numeral open-card-price'}
@@ -280,19 +289,18 @@ export default function OpenCard({
       {/* The voucher's service and its dialog, only when paying by voucher. */}
       {voucher && (
         <>
-          <label className={fieldClass('open-card-voucher-service', shown.voucherService === '')}>
-            <span className="visually-hidden">Gutschein-Leistung</span>
-            <select
-              value={shown.voucherService}
-              disabled={locked}
-              onChange={(e) => save(withVoucherService(shown, e.target.value as VoucherService | ''))}
-            >
-              <option value="">Leistung wählen</option>
-              {VOUCHER_SERVICES.map((v) => (
-                <option key={v.value} value={v.value}>{v.label}</option>
-              ))}
-            </select>
-          </label>
+          {/* Straight below Leistung, with the same pictures: what is booked
+              over what the voucher covers. Clicking the picked one again
+              clears it, as the dropdown's empty option did. */}
+          <SegmentedPicker
+            className="open-card-field open-card-voucher-service"
+            label="Gutschein-Leistung"
+            value={shown.voucherService}
+            options={VOUCHER_CHOICES}
+            disabled={locked}
+            onChange={(v) => save(withVoucherService(shown, v))}
+            onClear={() => save(withVoucherService(shown, ''))}
+          />
           <button
             type="button"
             className="btn small secondary open-card-voucher"

@@ -156,7 +156,7 @@ describe('OpenCards', () => {
       payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
     })])
 
-    await user.selectOptions(field('Gutschein-Leistung'), 'Sprung+Video')
+    await user.click(pick('Gutschein-Leistung', 'Sprung+Video'))
 
     expect(patch).toHaveBeenCalledWith(1, { voucher_service: 'jump_video', extra_booking: 'video' })
     await waitFor(() => expect(collectButton()).toBeEnabled())
@@ -334,10 +334,10 @@ describe('OpenCards', () => {
       makeRow({ id: 2, first_name: 'Ben', payment_method: 'voucher' }),
     ])
 
-    expect(within(card()).queryByLabelText('Gutschein-Leistung')).not.toBeInTheDocument()
+    expect(within(card()).queryByRole('radiogroup', { name: 'Gutschein-Leistung' })).not.toBeInTheDocument()
     expect(within(card()).queryByRole('button', { name: 'Gutschein…' })).not.toBeInTheDocument()
     const ben = card('Ben Muster')
-    expect(within(ben).getByLabelText('Gutschein-Leistung')).toBeEnabled()
+    expect(pick('Gutschein-Leistung', 'Sprung', 'Ben Muster')).toBeEnabled()
     expect(within(ben).getByRole('button', { name: 'Gutschein…' })).toBeEnabled()
   })
 
@@ -358,23 +358,43 @@ describe('OpenCards', () => {
     }
   })
 
-  it('an empty voucher service reads Leistung wählen', () => {
+  it('an empty voucher service has nothing picked', () => {
     renderCards([makeRow({ payment_method: 'voucher', voucher_service: null })])
 
-    expect(field('Gutschein-Leistung')).toHaveDisplayValue('Leistung wählen')
-    expect(field('Gutschein-Leistung').closest('.field')).toHaveClass('is-empty')
+    for (const option of ['Sprung', 'Sprung+Video', 'Sprung+Video+Foto']) {
+      expect(pick('Gutschein-Leistung', option)).not.toBeChecked()
+    }
+  })
+
+  it('clicking the picked voucher service again clears it, like the old empty option', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow({
+      payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
+    })])
+
+    await user.click(pick('Gutschein-Leistung', 'Sprung'))
+
+    expect(patch).toHaveBeenCalledTimes(1)
+    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ voucher_service: null }))
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('age and weight stand apart from the name', () => {
+    renderCards([makeRow()])
+
+    expect(within(card()).getByText('30 J. · 70 kg')).toHaveClass('open-card-facts')
   })
 
   it('the field labels are read out but not drawn', () => {
     renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })])
 
-    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Gutschein-Leistung']) {
+    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag']) {
       expect(within(card()).getByText(label, { selector: 'span' })).toHaveClass('visually-hidden')
     }
   })
 
-  it('Leistung and Zahlung are icon sliders, the text only as a tooltip', () => {
-    renderCards([makeRow({ extra_booking: 'video', payment_method: 'cash' })])
+  it('Leistung, Zahlung and Gutschein-Leistung are icon sliders, the text only as a tooltip', () => {
+    renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher', voucher_service: 'jump_video' })])
 
     const booking = within(card()).getByRole('radiogroup', { name: 'Leistung' })
     expect(within(booking).getAllByRole('radio').map((r) => r.getAttribute('value')))
@@ -382,11 +402,18 @@ describe('OpenCards', () => {
     const payment = within(card()).getByRole('radiogroup', { name: 'Zahlung' })
     expect(within(payment).getAllByRole('radio').map((r) => r.getAttribute('value')))
       .toEqual(['cash', 'card', 'voucher'])
+    const service = within(card()).getByRole('radiogroup', { name: 'Gutschein-Leistung' })
+    expect(within(service).getAllByRole('radio').map((r) => r.getAttribute('value')))
+      .toEqual(['jump', 'jump_video', 'jump_video_photo'])
 
     expect(pick('Leistung', 'Video')).toBeChecked()
     expect(pick('Leistung', 'nur Sprung')).not.toBeChecked()
-    expect(pick('Zahlung', 'Bar')).toBeChecked()
-    for (const text of ['nur Sprung', 'Video', 'Video + Foto', 'Bar', 'Karte', 'Gutschein']) {
+    expect(pick('Zahlung', 'Gutschein')).toBeChecked()
+    expect(pick('Gutschein-Leistung', 'Sprung+Video')).toBeChecked()
+    for (const text of [
+      'nur Sprung', 'Video', 'Video + Foto', 'Bar', 'Karte', 'Gutschein',
+      'Sprung', 'Sprung+Video', 'Sprung+Video+Foto',
+    ]) {
       const tip = within(card()).getByText(text, { selector: '.segmented-tip' })
       expect(tip).toHaveAttribute('aria-hidden', 'true')
       expect(tip.closest('label')?.querySelector('svg')).not.toBeNull()
@@ -406,10 +433,10 @@ describe('OpenCards', () => {
   it('locks the fields until the prices are in', () => {
     renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })], { prices: null })
 
-    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Gutschein-Leistung']) {
+    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag']) {
       expect(field(label)).toBeDisabled()
     }
-    for (const group of ['Leistung', 'Zahlung']) {
+    for (const group of ['Leistung', 'Zahlung', 'Gutschein-Leistung']) {
       for (const radio of within(within(card()).getByRole('radiogroup', { name: group })).getAllByRole('radio')) {
         expect(radio).toBeDisabled()
       }

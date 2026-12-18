@@ -41,3 +41,21 @@ Gabriel Danninger ▾   [🪂│📹│📹📷]   ·   kein Zuschlag ▾   [�
   - Every pick saves at once. Clicking the already-picked one sends nothing.
   - While the prices load, the slider is locked.
 - The fields keep their columns.
+
+## Follow-up (approved 2026-12-18): stacked pairs and the voucher slider
+
+```
+☐ [2] Clara Steiner     Stefan Hofstadler ▾   [🪂│📹│📹📷]   kein Zuschlag ▾   270 €  [Kassieren]
+      27 J. · 58 kg     Kameraflieger ▾       [🪂│📹│📹📷]   [💵│💳│🎁]               [Gutschein…]
+```
+
+- Tandemmaster moves to line 1, with Kamera straight below it.
+- Gutschein-Leistung sits straight below Leistung. It is now a slider too,
+  with the same pictures as Leistung (Sprung = canopy, Sprung+Video = video
+  camera, Sprung+Video+Foto = both cameras), so what is booked and what the
+  voucher covers can be compared at a glance.
+- Zuschlag on line 1 and Zahlung below it. Zahlung always shows, so line 2 is
+  never empty. Age and weight move under the name.
+- The dropdown's empty option could clear the voucher service. To keep that,
+  clicking the picked Gutschein-Leistung again clears it. In the other two
+  sliders that click does nothing.

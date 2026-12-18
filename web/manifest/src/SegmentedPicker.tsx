@@ -14,6 +14,9 @@ export interface SegmentedPickerProps<T extends string> {
   disabled?: boolean
   className?: string
   onChange: (value: T) => void
+  // Where nothing picked is a valid answer: clicking the picked one again
+  // takes it back. Without it, that click does nothing.
+  onClear?: () => void
 }
 
 // A few choices as one row of icons; the picked one sits on a thumb that
@@ -21,7 +24,7 @@ export interface SegmentedPickerProps<T extends string> {
 // work as in any radio group. The text shows only as a tooltip, on hover or
 // keyboard focus.
 export default function SegmentedPicker<T extends string>({
-  label, value, options, disabled, className, onChange,
+  label, value, options, disabled, className, onChange, onClear,
 }: SegmentedPickerProps<T>) {
   const name = useId()
   const picked = options.findIndex((o) => o.value === value)
@@ -50,6 +53,8 @@ export default function SegmentedPicker<T extends string>({
             disabled={disabled}
             aria-label={o.label}
             onChange={() => onChange(o.value)}
+            // A click on the checked radio fires no change, only this.
+            onClick={onClear && o.value === value ? onClear : undefined}
           />
           {o.icon}
           <span className="segmented-tip" aria-hidden="true">{o.label}</span>

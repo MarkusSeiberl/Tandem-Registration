@@ -761,11 +761,14 @@ col.col-action { width: 140px; }
 
 /* Offen as editable cards (Einstellungen → layout). No label row: a filled
    field speaks for itself, an empty one reads its label in grey. Unused fields
-   are left out, but every field keeps its own column, so one field sits under
+   are left out, but every field keeps its own cell, so one field sits under
    the same field all the way down:
-   checkbox | six equal field columns | the action column. Line 1 is the guest
-   (Load and the name across five columns, the price above Gutschein,
-   Kassieren above Gutschein…); line 2 the fields. */
+   checkbox | guest | crew | service | money | price | actions
+   Line 1: Load + name, Tandemmaster, Leistung, Zuschlag, price, Kassieren.
+   Line 2: age · weight, Kamera, Gutschein-Leistung, Zahlung, Gutschein….
+   The pairs stack on purpose: the flyer under the master, and what the
+   voucher covers under what is booked. Zahlung always shows, so line 2 is
+   never empty. */
 .open-cards {
   display: flex;
   flex-direction: column;
@@ -789,7 +792,7 @@ col.col-action { width: 140px; }
 
 .open-card {
   display: grid;
-  grid-template-columns: 20px repeat(6, minmax(0, 1fr)) 112px;
+  grid-template-columns: 20px minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 90px 112px;
   column-gap: 12px;
   row-gap: 2px;
   align-items: center;
@@ -813,7 +816,8 @@ col.col-action { width: 140px; }
 
 /* Load right beside the name: the number and the guest read as one. */
 .open-card-head {
-  grid-column: 2 / span 5;
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -872,13 +876,18 @@ col.col-action { width: 140px; }
   border-radius: 2px;
 }
 
+/* Under the name: indented past the Load box (64px + the 10px gap). */
 .open-card-facts {
+  grid-column: 2;
+  grid-row: 2;
+  padding-left: 74px;
   font-size: 13px;
   color: var(--text-quiet);
 }
 
 .open-card-price {
-  grid-column: 7;
+  grid-column: 6;
+  grid-row: 1;
   font-size: 15px;
   font-weight: 600;
   text-align: right;
@@ -893,7 +902,7 @@ col.col-action { width: 140px; }
 
 .open-card-action,
 .open-card-voucher {
-  grid-column: 8;
+  grid-column: 7;
   justify-content: center;
 }
 
@@ -908,18 +917,14 @@ col.col-action { width: 140px; }
   padding-block: 0;
 }
 
-/* Fixed columns, so a left-out field leaves its gap instead of pulling the
-   next one under it. */
-.open-card-field {
-  grid-row: 2;
-}
-
-.open-card-master { grid-column: 2; }
-.open-card-booking { grid-column: 3; }
-.open-card-flyer { grid-column: 4; }
-.open-card-surcharge { grid-column: 5; }
-.open-card-payment { grid-column: 6; }
-.open-card-voucher-service { grid-column: 7; }
+/* Fixed cells, so a left-out field leaves its gap instead of pulling the
+   next one into its place. */
+.open-card-master { grid-column: 3; grid-row: 1; }
+.open-card-flyer { grid-column: 3; grid-row: 2; }
+.open-card-booking { grid-column: 4; grid-row: 1; }
+.open-card-voucher-service { grid-column: 4; grid-row: 2; }
+.open-card-surcharge { grid-column: 5; grid-row: 1; }
+.open-card-payment { grid-column: 5; grid-row: 2; }
 
 /* Quiet dropdowns: the value and the ▾ without a box. The border comes back
    on hover, the app's focus ring on focus. A locked dropdown still takes the
@@ -935,6 +940,11 @@ col.col-action { width: 140px; }
   border: 1px solid transparent;
   border-radius: 6px;
   cursor: pointer;
+}
+
+/* Zuschlag as wide as the Zahlung slider under it, so the two line up. */
+.open-card .open-card-surcharge select {
+  max-width: 168px;
 }
 
 .open-card .field select:hover:not(:disabled) {
@@ -980,7 +990,7 @@ col.col-action { width: 140px; }
   display: grid;
   grid-template-columns: repeat(var(--segments), minmax(0, 1fr));
   width: 100%;
-  max-width: 156px;
+  max-width: 168px;
   height: 28px;
   padding: 2px;
   background: var(--bg);

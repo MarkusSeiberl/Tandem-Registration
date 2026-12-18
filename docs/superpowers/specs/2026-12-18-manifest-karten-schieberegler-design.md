@@ -1,0 +1,43 @@
+# Manifest cards: icon sliders for Leistung and Zahlung
+
+**Why:** on the cards, Leistung and Zahlung have three choices each and are
+picked all day. Three icons that can be seen at a glance read faster than a
+dropdown that has to be opened.
+
+**Scope:** the Leistung and Zahlung fields on the cards (card layout only).
+Gutschein-Leistung stays a dropdown. The detail screen, the table layout and
+the Kassiert table are unchanged.
+
+## Approaches
+
+- **A: a segmented slider (picked).** Three icon buttons in a row. The picked
+  one sits on a thumb that slides over to a new pick. Radios underneath, so the
+  arrow keys work.
+- **B: three separate toggle buttons.** The same icons with no shared track.
+  Rejected: the picked one stands out less, and it reads as three actions
+  rather than one choice.
+- **C: an icon in front of the dropdown.** Keeps the one-click-plus-open cost
+  that the change is meant to remove.
+
+## Design (approved 2026-12-18)
+
+```
+Gabriel Danninger ▾   [🪂│📹│📹📷]   ·   kein Zuschlag ▾   [💵│💳│🎁]
+```
+
+- **Leistung:** nur Sprung = canopy, Video = video camera, Video + Foto = video
+  camera and still camera side by side.
+- **Zahlung, in this order:** Bar = banknote with coins, Karte = credit card,
+  Gutschein = gift card ("redeem").
+- **Text only on hover** (and on keyboard focus): a small tooltip that appears
+  at once, not after the browser's delay. Screen readers get the text as the
+  radio's name, and the group is named "Leistung" / "Zahlung".
+- **Icons** are drawn in-house as line icons in the style of the existing
+  ones (currentColor, round caps). No icon library.
+- **Rules unchanged:**
+  - A row with no payment shows none of the three as picked.
+  - Picking Gutschein opens the voucher dialog when there is no number.
+  - Leaving a voucher with a number asks first; cancelling keeps Gutschein.
+  - Every pick saves at once. Clicking the already-picked one sends nothing.
+  - While the prices load, the slider is locked.
+- The fields keep their columns.

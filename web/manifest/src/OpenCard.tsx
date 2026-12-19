@@ -8,7 +8,10 @@ import {
   CardIcon, CashIcon, JumpIcon, UndoIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
 } from './ChoiceIcons'
 import CloseIcon from './CloseIcon'
-import CrewSelect from './CrewSelect'
+import Avatar from './Avatar'
+import ChipSelect from './ChipSelect'
+import type { ChipGroup } from './ChipSelect'
+import { crewGroups } from './CrewSelect'
 import {
   EXTRA_BOOKINGS, VOUCHER_SERVICES, WEIGHT_SURCHARGES, paymentLabel, voucherServiceLabel,
 } from './labels'
@@ -62,6 +65,12 @@ const VOUCHER_ICONS: Record<VoucherService, ReactNode> = {
 }
 const VOUCHER_CHOICES: SegmentOption<VoucherService>[] =
   VOUCHER_SERVICES.map((v) => ({ ...v, icon: VOUCHER_ICONS[v.value] }))
+
+// A crew chip and its menu entries carry the person's initials; nobody picked
+// is the empty circle.
+function crewIcon(value: number | '', text: string) {
+  return <Avatar name={value === '' ? '' : text} />
+}
 
 // Same wording as the detail screen's hint under Gewichtszuschlag.
 function surchargeHint(weightKg: number, fromWeight: WeightSurcharge): string {
@@ -189,14 +198,22 @@ export default function OpenCard({
     if (!row.voucher_number) onOpenVoucher(row)
   }
 
-  // A field's class: its own column (kept on every card, so the fields line
-  // up), grey while nothing is picked, orange when it disagrees with the booking.
-  const fieldClass = (column: string, empty: boolean, warn = false) =>
-    ['field', 'open-card-field', column, empty && 'is-empty', warn && 'warn']
-      .filter(Boolean).join(' ')
+  // A chip's class: its own cell (kept on every card, so the fields line up),
+  // orange when it disagrees with the booking.
+  const chipCell = (column: string, warn = false) =>
+    ['open-card-field', column, warn && 'warn'].filter(Boolean).join(' ')
+
+  const surchargeGroups: ChipGroup<WeightSurcharge>[] = [{
+    options: WEIGHT_SURCHARGES.map((w) => ({
+      value: w.value,
+      label: prices && w.value !== 'none'
+        ? `${w.label} (${formatEuro(w.value === 'over_90' ? prices.weight_over_90 : prices.weight_over_100)})`
+        : w.label,
+    })),
+  }]
 
   // No label row: a filled field speaks for itself and an empty one reads its
-  // label as its empty text. The labels stay, visually hidden, for screen readers.
+  // label as its empty text. Screen readers get the labels as the chips' names.
   return (
     <article
       className={flag ? 'open-card voucher-flagged' : 'open-card'}
@@ -255,18 +272,17 @@ export default function OpenCard({
         Kassieren
       </button>
 
-      <label className={fieldClass('open-card-master', shown.tandemMasterId === '')}>
-        <span className="visually-hidden">Tandemmaster</span>
-        <CrewSelect
-          value={shown.tandemMasterId}
-          items={masters}
-          dayIds={masterDayIds}
-          dayLabel={dayLabel}
-          disabled={locked}
-          emptyLabel="Tandemmaster wählen"
-          onChange={(v) => save({ ...shown, tandemMasterId: v })}
-        />
-      </label>
+      <ChipSelect
+        className={chipCell('open-card-master')}
+        label="Tandemmaster"
+        value={shown.tandemMasterId}
+        groups={crewGroups(masters, masterDayIds, dayLabel)}
+        emptyLabel="Tandemmaster wählen"
+        clearLabel="Kein Tandemmaster"
+        icon={crewIcon}
+        disabled={locked}
+        onChange={(v) => save({ ...shown, tandemMasterId: v })}
+      />
       <SegmentedPicker
         className="open-card-field open-card-booking"
         label="Leistung"
@@ -277,42 +293,29 @@ export default function OpenCard({
       />
       {/* Only where the booking takes a flyer: a greyed box tells nothing. */}
       {allowsFlyer && (
-        <label
-          className={fieldClass('open-card-flyer', shown.cameraFlyerId === '', flyerMissing)}
+        <ChipSelect
+          className={chipCell('open-card-flyer', flyerMissing)}
           title={flyerMissing ? 'Video gebucht — noch kein Kameraflieger.' : undefined}
-        >
-          <span className="visually-hidden">Kamera</span>
-          <CrewSelect
-            value={shown.cameraFlyerId}
-            items={flyers}
-            dayIds={flyerDayIds}
-            dayLabel={dayLabel}
-            disabled={locked}
-            emptyLabel="Kameraflieger wählen"
-            onChange={(v) => save({ ...shown, cameraFlyerId: v })}
-          />
-        </label>
-      )}
-      <label
-        className={fieldClass('open-card-surcharge', false, surchargeDeviates)}
-        title={surchargeDeviates ? surchargeHint(row.weight_kg, surchargeFromWeight) : undefined}
-      >
-        <span className="visually-hidden">Zuschlag</span>
-        <select
-          value={shown.weightSurcharge}
+          label="Kamera"
+          value={shown.cameraFlyerId}
+          groups={crewGroups(flyers, flyerDayIds, dayLabel)}
+          emptyLabel="Kameraflieger wählen"
+          clearLabel="Kein Kameraflieger"
+          icon={crewIcon}
           disabled={locked}
-          onChange={(e) => save({ ...shown, weightSurcharge: e.target.value as WeightSurcharge })}
-        >
-          {WEIGHT_SURCHARGES.map((w) => (
-            <option key={w.value} value={w.value}>
-              {w.label}
-              {prices && w.value !== 'none'
-                ? ` (${formatEuro(w.value === 'over_90' ? prices.weight_over_90 : prices.weight_over_100)})`
-                : ''}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={(v) => save({ ...shown, cameraFlyerId: v })}
+        />
+      )}
+      <ChipSelect
+        className={chipCell('open-card-surcharge', surchargeDeviates)}
+        title={surchargeDeviates ? surchargeHint(row.weight_kg, surchargeFromWeight) : undefined}
+        label="Zuschlag"
+        value={shown.weightSurcharge}
+        groups={surchargeGroups}
+        emptyLabel="Zuschlag wählen"
+        disabled={locked}
+        onChange={(v) => { if (v !== '') save({ ...shown, weightSurcharge: v }) }}
+      />
       {/* A row with no payment yet shows neither picked. */}
       {tillShown && (
         <SegmentedPicker

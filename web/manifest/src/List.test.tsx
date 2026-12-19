@@ -1281,7 +1281,7 @@ describe('List', () => {
       expect(await screen.findAllByRole('article')).toHaveLength(2)
       expect(screen.getByRole('article', { name: 'Anna Muster' })).toBeInTheDocument()
       expect(screen.getByRole('article', { name: 'Ben Berger' })).toBeInTheDocument()
-      expect(screen.getByText('Offen (2)')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Offen 2' })).toBeInTheDocument()
       expect(screen.queryByRole('table', { name: /^Offen/ })).not.toBeInTheDocument()
       expect(within(paidTable()).getByText('Cara Kurz')).toBeInTheDocument()
     })
@@ -1296,10 +1296,12 @@ describe('List', () => {
       vi.mocked(api.patch).mockImplementationOnce(() => new Promise((r) => { resolve = r }))
       renderList({ date: '2026-07-09' })
       const anna = await screen.findByRole('article', { name: 'Anna Muster' })
-      await within(anna).findByRole('option', { name: 'Gruber' })
 
       await user.click(within(anna).getByLabelText('Anna Muster auswählen'))
-      await user.selectOptions(within(anna).getByLabelText('Tandemmaster'), 'Gruber')
+      await user.click(within(anna).getByRole('button', { name: /^Tandemmaster:/ }))
+      const gruber = await within(screen.getByRole('listbox', { name: 'Tandemmaster' }))
+        .findAllByRole('option', { name: 'Gruber' })
+      await user.click(gruber[0])
 
       const collect = screen.getByRole('button', { name: /^Kassieren \(/ })
       expect(collect).toBeDisabled()

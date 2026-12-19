@@ -31,7 +31,9 @@ export default function OpenCards({
 
   return (
     <section className="open-cards">
-      <h2 className="open-cards-caption">Offen ({rows.length})</h2>
+      <h2 className="open-cards-caption">
+        Offen <span className="open-cards-count">{rows.length}</span>
+      </h2>
       {rows.length === 0 ? (
         <p className="open-cards-empty">Keine offenen Einträge.</p>
       ) : (

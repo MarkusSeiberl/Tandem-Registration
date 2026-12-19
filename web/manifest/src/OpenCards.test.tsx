@@ -104,6 +104,14 @@ function renderCards(rows: Registration[], overrides: Partial<CardsTestProps> = 
 
 const card = (name = 'Anna Muster') => screen.getByRole('article', { name })
 const field = (label: string) => within(card()).getByLabelText(label)
+// A card's chip (Tandemmaster, Kamera, Zuschlag), named "<label>: <shown text>".
+const chip = (label: string, name = 'Anna Muster') =>
+  within(card(name)).getByRole('button', { name: new RegExp(`^${label}:`) })
+// Opens a chip's menu and picks an entry, the way a click-click pick goes.
+async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
+  await user.click(chip(label))
+  await user.click(within(screen.getByRole('listbox', { name: label })).getAllByRole('option', { name: option })[0])
+}
 // One choice of a card's icon slider (Leistung, Zahlung).
 const pick = (group: string, option: string, name = 'Anna Muster') =>
   within(within(card(name)).getByRole('radiogroup', { name: group })).getByRole('radio', { name: option })
@@ -134,7 +142,7 @@ describe('OpenCards', () => {
     const user = userEvent.setup()
     renderCards([makeRow()])
 
-    await user.selectOptions(field('Tandemmaster'), 'Gruber')
+    await choose(user, 'Tandemmaster', 'Gruber')
 
     expect(patch).toHaveBeenCalledWith(1, { tandem_master_id: 2 })
     await waitFor(() => expect(collectButton()).toBeEnabled())
@@ -169,7 +177,7 @@ describe('OpenCards', () => {
     renderCards([row])
 
     await user.click(pick('Leistung', 'Video'))
-    await user.selectOptions(field('Kamera'), 'Maier')
+    await choose(user, 'Kamera', 'Maier')
 
     expect(patch).toHaveBeenCalledTimes(1)
     expect(patch).toHaveBeenLastCalledWith(1, { extra_booking: 'video' })
@@ -357,7 +365,7 @@ describe('OpenCards', () => {
     const row = makeRow()
     renderCards([row])
 
-    await user.selectOptions(field('Tandemmaster'), 'Gruber')
+    await choose(user, 'Tandemmaster', 'Gruber')
     expect(collectButton()).toBeDisabled()
 
     await act(async () => { calls[0].resolve({ ...row, tandem_master_id: 2 }) })
@@ -370,7 +378,7 @@ describe('OpenCards', () => {
     const { props } = renderCards([row])
 
     await user.click(within(card()).getByRole('checkbox', { name: 'Anna Muster auswählen' }))
-    await user.selectOptions(field('Tandemmaster'), 'Gruber')
+    await choose(user, 'Tandemmaster', 'Gruber')
     await waitFor(() => expect(collectButton()).toBeEnabled())
     await user.click(collectButton())
     await user.click(field('Load'))
@@ -388,8 +396,8 @@ describe('OpenCards', () => {
       makeRow({ id: 2, first_name: 'Ben', extra_booking: 'video' }),
     ])
 
-    expect(within(card()).queryByLabelText('Kamera')).not.toBeInTheDocument()
-    expect(within(card('Ben Muster')).getByLabelText('Kamera')).toBeEnabled()
+    expect(within(card()).queryByRole('button', { name: /^Kamera:/ })).not.toBeInTheDocument()
+    expect(chip('Kamera', 'Ben Muster')).toBeEnabled()
   })
 
   it('Gutschein is hidden unless paying by voucher', () => {
@@ -412,15 +420,16 @@ describe('OpenCards', () => {
       payment_method: null,
     })])
 
-    expect(field('Tandemmaster')).toHaveDisplayValue('Tandemmaster wählen')
-    expect(field('Kamera')).toHaveDisplayValue('Kameraflieger wählen')
+    expect(chip('Tandemmaster')).toHaveAccessibleName('Tandemmaster: Tandemmaster wählen')
+    expect(chip('Kamera')).toHaveAccessibleName('Kamera: Kameraflieger wählen')
     for (const option of ['Bar', 'Karte']) {
       expect(pick('Zahlung', option)).not.toBeChecked()
     }
     expect(field('Load')).toHaveAttribute('placeholder', 'Load')
     for (const label of ['Tandemmaster', 'Kamera']) {
-      expect(field(label).closest('.field')).toHaveClass('is-empty')
+      expect(chip(label)).toHaveClass('is-empty')
     }
+    expect(chip('Zuschlag')).not.toHaveClass('is-empty')
   })
 
   it('an empty voucher service has nothing picked', () => {
@@ -444,6 +453,33 @@ describe('OpenCards', () => {
     await waitFor(() => expect(collectButton()).toBeEnabled())
   })
 
+  it('the crew menu has the day crew first and a way to clear the pick', async () => {
+    const user = userEvent.setup()
+    renderCards([
+      makeRow({ id: 1, tandem_master_id: 1 }),
+      makeRow({ id: 2, first_name: 'Ben', tandem_master_id: 1 }),
+    ])
+
+    await user.click(chip('Tandemmaster'))
+    const menu = screen.getByRole('listbox', { name: 'Tandemmaster' })
+    // The test day is not today, so the group reads "An diesem Tag".
+    const day = within(menu).getByRole('group', { name: 'An diesem Tag' })
+    expect(within(day).getAllByRole('option')).toHaveLength(1)
+    expect(within(day).getByRole('option', { name: 'Huber' })).toBeInTheDocument()
+    await user.click(within(menu).getByRole('option', { name: 'Kein Tandemmaster' }))
+
+    expect(patch).toHaveBeenCalledWith(1, { tandem_master_id: null })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('a crew chip shows the initials of who is picked', () => {
+    renderCards([makeRow({ tandem_master_id: 2, extra_booking: 'video', camera_flyer_id: null })])
+
+    expect(chip('Tandemmaster')).toHaveAccessibleName('Tandemmaster: Gruber')
+    expect(within(chip('Tandemmaster')).getByText('G')).toHaveClass('avatar')
+    expect(chip('Kamera').querySelector('.avatar.empty')).not.toBeNull()
+  })
+
   it('age and weight stand apart from the name', () => {
     renderCards([makeRow()])
 
@@ -453,9 +489,7 @@ describe('OpenCards', () => {
   it('the field labels are read out but not drawn', () => {
     renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })])
 
-    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag']) {
-      expect(within(card()).getByText(label, { selector: 'span' })).toHaveClass('visually-hidden')
-    }
+    expect(within(card()).getByText('Load', { selector: 'span' })).toHaveClass('visually-hidden')
   })
 
   it('Leistung, Zahlung and Gutschein-Leistung are icon sliders, the text only as a tooltip', () => {
@@ -501,8 +535,9 @@ describe('OpenCards', () => {
   it('locks the fields until the prices are in', () => {
     renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })], { prices: null })
 
-    for (const label of ['Load', 'Tandemmaster', 'Kamera', 'Zuschlag']) {
-      expect(field(label)).toBeDisabled()
+    expect(field('Load')).toBeDisabled()
+    for (const label of ['Tandemmaster', 'Kamera', 'Zuschlag']) {
+      expect(chip(label)).toBeDisabled()
     }
     for (const group of ['Leistung', 'Zahlung', 'Gutschein-Leistung']) {
       for (const radio of within(within(card()).getByRole('radiogroup', { name: group })).getAllByRole('radio')) {
@@ -539,7 +574,7 @@ describe('OpenCards', () => {
   it('marks a missing flyer and a surcharge that disagrees with the weight', () => {
     renderCards([makeRow({ extra_booking: 'video', weight_kg: 95, weight_surcharge: 'none' })])
 
-    expect(field('Kamera').closest('.warn')).toHaveAttribute('title', 'Video gebucht — noch kein Kameraflieger.')
-    expect(field('Zuschlag').closest('.warn')).toHaveAttribute('title', '95 kg — Zuschlag ab 90 kg wäre fällig.')
+    expect(chip('Kamera').closest('.warn')).toHaveAttribute('title', 'Video gebucht — noch kein Kameraflieger.')
+    expect(chip('Zuschlag').closest('.warn')).toHaveAttribute('title', '95 kg — Zuschlag ab 90 kg wäre fällig.')
   })
 })

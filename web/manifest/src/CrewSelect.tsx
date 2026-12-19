@@ -16,6 +16,22 @@ export function crewOfDay(
   return ids
 }
 
+// The crew in the order both screens offer it: who flies on the day first
+// (under dayLabel), then everyone. Without day crew, one plain list. Ids of
+// people no longer in the crew list are ignored: nothing to show.
+// oxlint-disable-next-line react/only-export-components
+export function crewGroups(
+  items: StammdatenItem[],
+  dayIds: Set<number>,
+  dayLabel: string,
+): { label?: string; options: { value: number; label: string }[] }[] {
+  const all = items.map((item) => ({ value: item.id, label: item.name }))
+  const onDay = all.filter((o) => dayIds.has(o.value))
+  return onDay.length > 0
+    ? [{ label: dayLabel, options: onDay }, { label: 'Alle', options: all }]
+    : [{ options: all }]
+}
+
 export interface CrewSelectProps {
   id?: string
   value: number | ''
@@ -35,11 +51,10 @@ export interface CrewSelectProps {
 export default function CrewSelect({
   id, value, items, dayIds, dayLabel, disabled, emptyLabel = '— auswählen —', onChange, ...aria
 }: CrewSelectProps) {
-  // Ids of people no longer in the crew list are ignored: nothing to show.
-  const onDay = items.filter((item) => dayIds.has(item.id))
-  const option = (item: StammdatenItem) => (
-    <option key={item.id} value={item.id}>
-      {item.name}
+  const groups = crewGroups(items, dayIds, dayLabel)
+  const option = (o: { value: number; label: string }) => (
+    <option key={o.value} value={o.value}>
+      {o.label}
     </option>
   )
 
@@ -53,14 +68,9 @@ export default function CrewSelect({
       onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
     >
       <option value="">{emptyLabel}</option>
-      {onDay.length > 0 ? (
-        <>
-          <optgroup label={dayLabel}>{onDay.map(option)}</optgroup>
-          <optgroup label="Alle">{items.map(option)}</optgroup>
-        </>
-      ) : (
-        items.map(option)
-      )}
+      {groups.map((g) => (g.label
+        ? <optgroup key={g.label} label={g.label}>{g.options.map(option)}</optgroup>
+        : g.options.map(option)))}
     </select>
   )
 }

@@ -21,14 +21,16 @@ function hueOf(name: string): number {
 
 export interface AvatarProps {
   name: string // '' draws the empty, dashed circle: nobody picked
+  size?: 'small' | 'large' // small in a chip, large beside the guest's name
 }
 
-// Initials in a circle, for a crew chip and its menu.
-export default function Avatar({ name }: AvatarProps) {
-  if (!name) return <span className="avatar empty" aria-hidden="true" />
+// Initials in a circle: for the guest, a crew chip and its menu.
+export default function Avatar({ name, size = 'small' }: AvatarProps) {
+  const className = size === 'large' ? 'avatar large' : 'avatar'
+  if (!name) return <span className={`${className} empty`} aria-hidden="true" />
   const style = { '--avatar-hue': hueOf(name) } as CSSProperties
   return (
-    <span className="avatar" aria-hidden="true" style={style}>
+    <span className={className} aria-hidden="true" style={style}>
       {initialsOf(name)}
     </span>
   )

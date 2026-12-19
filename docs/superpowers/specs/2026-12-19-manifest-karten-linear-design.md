@@ -51,3 +51,27 @@ Offen  8
 
 - No new font: the system UI font (Segoe UI) stays.
 - A floating menu gets a shadow: it truly floats.
+
+## Follow-up (2026-12-19): the look of the user's reference
+
+The user pointed to a reference design ("Team pairing", a canvas of
+person rows), and the cards follow it now in place of the Linear list:
+
+- One white card per guest again: a fine border, radius 16, a soft shadow
+  (none in dark mode). A flagged voucher gets an orange border and a light
+  tint.
+- The guest leads the card with a large initials avatar, the name and
+  "age · weight" under it.
+- Every field has a small uppercase label over it, and the controls are
+  40px boxes. Tandemmaster and Kamera show the person's avatar and a ▾,
+  and Zuschlag shows a ▾ too. Load is a box of its own.
+- Top row: Load, Tandemmaster, Kamera, Zuschlag, Preis, and Kassieren as a
+  pill with an accent knob and an arrow. It is still one click and does
+  the same as before.
+- Under a divider: Leistung, Gutschein-Leistung, Zahlung (all icon
+  sliders, white thumb on a grey track) and the Gutschein box. "+ Gutschein"
+  is a dashed box.
+- The avatars use soft tints of a hue taken from the name.
+- Kept from before: the chip menus, the save on every pick, the icons with
+  text on hover (the reference has text segments; "Sprung+Video+Foto" does
+  not fit a segment at this width).

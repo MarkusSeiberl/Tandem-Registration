@@ -425,7 +425,7 @@ describe('OpenCards', () => {
     for (const option of ['Bar', 'Karte']) {
       expect(pick('Zahlung', option)).not.toBeChecked()
     }
-    expect(field('Load')).toHaveAttribute('placeholder', 'Load')
+    expect(field('Load')).toHaveAttribute('placeholder', '–')
     for (const label of ['Tandemmaster', 'Kamera']) {
       expect(chip(label)).toHaveClass('is-empty')
     }
@@ -486,10 +486,17 @@ describe('OpenCards', () => {
     expect(within(card()).getByText('30 J. · 70 kg')).toHaveClass('open-card-facts')
   })
 
-  it('the field labels are read out but not drawn', () => {
+  it('every field has its small label drawn over it', () => {
     renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })])
 
-    expect(within(card()).getByText('Load', { selector: 'span' })).toHaveClass('visually-hidden')
+    const labels = [...card().querySelectorAll('.open-card-label')].map((l) => l.textContent)
+    expect(labels).toEqual([
+      'Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Preis', 'Leistung', 'Gutschein-Leistung',
+      'Zahlung', 'Gutschein',
+    ])
+    // Drawn only: the chips and sliders carry the label as their name already.
+    expect(within(card()).getByText('Tandemmaster', { selector: '.open-card-label' }))
+      .toHaveAttribute('aria-hidden', 'true')
   })
 
   it('Leistung, Zahlung and Gutschein-Leistung are icon sliders, the text only as a tooltip', () => {

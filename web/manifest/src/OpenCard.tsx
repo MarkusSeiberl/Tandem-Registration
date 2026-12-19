@@ -5,7 +5,7 @@ import type {
   WeightSurcharge,
 } from './api'
 import {
-  CardIcon, CashIcon, JumpIcon, UndoIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
+  ArrowIcon, CardIcon, CashIcon, JumpIcon, UndoIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
 } from './ChoiceIcons'
 import CloseIcon from './CloseIcon'
 import Avatar from './Avatar'
@@ -198,11 +198,6 @@ export default function OpenCard({
     if (!row.voucher_number) onOpenVoucher(row)
   }
 
-  // A chip's class: its own cell (kept on every card, so the fields line up),
-  // orange when it disagrees with the booking.
-  const chipCell = (column: string, warn = false) =>
-    ['open-card-field', column, warn && 'warn'].filter(Boolean).join(' ')
-
   const surchargeGroups: ChipGroup<WeightSurcharge>[] = [{
     options: WEIGHT_SURCHARGES.map((w) => ({
       value: w.value,
@@ -214,26 +209,51 @@ export default function OpenCard({
 
   // No label row: a filled field speaks for itself and an empty one reads its
   // label as its empty text. Screen readers get the labels as the chips' names.
+  // A field: its small label over the control, in its own cell, so one field
+  // sits under the same field all the way down. The label is drawn only: the
+  // chips and sliders carry it as their accessible name already.
+  const cell = (column: string, label: string, control: ReactNode) => (
+    <div className={`open-card-cell ${column}`}>
+      <span className="open-card-label" aria-hidden="true">{label}</span>
+      {control}
+    </div>
+  )
+
   return (
     <article
       className={flag ? 'open-card voucher-flagged' : 'open-card'}
       aria-label={name}
     >
-      <input
-        type="checkbox"
-        className="open-card-check"
-        checked={checked}
-        onChange={() => onToggleChecked(row.id)}
-        aria-label={`${name} auswählen`}
-      />
-      <div className="open-card-head">
-        <label className="field open-card-load">
-          <span className="visually-hidden">Load</span>
+      <div className="open-card-top">
+        <input
+          type="checkbox"
+          className="open-card-check"
+          checked={checked}
+          onChange={() => onToggleChecked(row.id)}
+          aria-label={`${name} auswählen`}
+        />
+        <div className="open-card-guest">
+          <Avatar name={name} size="large" />
+          <div className="open-card-who">
+            <span className="open-card-name-line">
+              {flag && (
+                <span className="voucher-flag open-card-flag" role="img" title={flag} aria-label={flag}>
+                  <WarnIcon size={16} />
+                </span>
+              )}
+              <button type="button" className="open-card-name" onClick={() => onSelect(row)}>
+                {name}
+              </button>
+            </span>
+            <span className="open-card-facts">{row.age} J. · {row.weight_kg} kg</span>
+          </div>
+        </div>
+        <label className="open-card-cell open-card-load">
+          <span className="open-card-label">Load</span>
           <input
             type="number"
-            className="numeral"
             min={0}
-            placeholder="Load"
+            placeholder="–"
             disabled={locked}
             value={loadDraft ?? (shown.loadNumber === '' ? '' : String(shown.loadNumber))}
             onChange={(e) => setLoadDraft(e.target.value)}
@@ -241,142 +261,140 @@ export default function OpenCard({
             onBlur={commitLoad}
           />
         </label>
-        <div className="open-card-guest">
-          {flag && (
-            <span className="voucher-flag open-card-flag" role="img" title={flag} aria-label={flag}>
-              <WarnIcon size={16} />
-            </span>
-          )}
-          <button type="button" className="open-card-name" onClick={() => onSelect(row)}>
-            {name}
-          </button>
-        </div>
-      </div>
-      {/* Under the name, on line 2, where the name column has room. */}
-      <span className="open-card-facts">{row.age} J. · {row.weight_kg} kg</span>
-      {/* A manual price stays put whatever the booking says, so it is marked. */}
-      <span
-        className={row.price_override ? 'numeral open-card-price price-override' : 'numeral open-card-price'}
-        title={row.price_override ? 'Abweichender Preis' : undefined}
-      >
-        {row.price != null ? formatEuro(row.price) : ''}
-      </span>
-      {/* Never collects a row whose last change is still on the way. */}
-      <button
-        type="button"
-        className="btn small collect open-card-action"
-        onClick={() => onCollect(row)}
-        disabled={busy || pending}
-        aria-label={`${name} kassieren`}
-      >
-        Kassieren
-      </button>
-
-      <ChipSelect
-        className={chipCell('open-card-master')}
-        label="Tandemmaster"
-        value={shown.tandemMasterId}
-        groups={crewGroups(masters, masterDayIds, dayLabel)}
-        emptyLabel="Tandemmaster wählen"
-        clearLabel="Kein Tandemmaster"
-        icon={crewIcon}
-        disabled={locked}
-        onChange={(v) => save({ ...shown, tandemMasterId: v })}
-      />
-      <SegmentedPicker
-        className="open-card-field open-card-booking"
-        label="Leistung"
-        value={shown.extraBooking}
-        options={BOOKING_CHOICES}
-        disabled={locked}
-        onChange={(v) => save({ ...shown, extraBooking: v })}
-      />
-      {/* Only where the booking takes a flyer: a greyed box tells nothing. */}
-      {allowsFlyer && (
-        <ChipSelect
-          className={chipCell('open-card-flyer', flyerMissing)}
-          title={flyerMissing ? 'Video gebucht — noch kein Kameraflieger.' : undefined}
-          label="Kamera"
-          value={shown.cameraFlyerId}
-          groups={crewGroups(flyers, flyerDayIds, dayLabel)}
-          emptyLabel="Kameraflieger wählen"
-          clearLabel="Kein Kameraflieger"
-          icon={crewIcon}
-          disabled={locked}
-          onChange={(v) => save({ ...shown, cameraFlyerId: v })}
-        />
-      )}
-      <ChipSelect
-        className={chipCell('open-card-surcharge', surchargeDeviates)}
-        title={surchargeDeviates ? surchargeHint(row.weight_kg, surchargeFromWeight) : undefined}
-        label="Zuschlag"
-        value={shown.weightSurcharge}
-        groups={surchargeGroups}
-        emptyLabel="Zuschlag wählen"
-        disabled={locked}
-        onChange={(v) => { if (v !== '') save({ ...shown, weightSurcharge: v }) }}
-      />
-      {/* A row with no payment yet shows neither picked. */}
-      {tillShown && (
-        <SegmentedPicker
-          className="open-card-field open-card-payment"
-          label="Zahlung"
-          value={till}
-          options={TILL_CHOICES}
-          disabled={locked}
-          onChange={pickTill}
-        />
-      )}
-      {/* The voucher's service, only when paying by voucher. Straight below
-          Leistung, with the same pictures: what is booked over what the
-          voucher covers. Clicking the picked one again clears it, as the
-          dropdown's empty option did. */}
-      {voucher && (
-        <SegmentedPicker
-          className="open-card-field open-card-voucher-service"
-          label="Gutschein-Leistung"
-          value={shown.voucherService}
-          options={VOUCHER_CHOICES}
-          disabled={locked}
-          onChange={(v) => save(withVoucherService(shown, v))}
-          onClear={() => save(withVoucherService(shown, ''))}
-        />
-      )}
-      {/* The voucher as a chip: its number opens the dialog, × removes it. */}
-      {voucher ? (
-        <div className={leavingVoucher ? 'open-card-voucher voucher-chip leaving' : 'open-card-voucher voucher-chip'}>
-          <button
-            type="button"
-            className="voucher-chip-open"
+        {cell('open-card-master', 'Tandemmaster', (
+          <ChipSelect
+            label="Tandemmaster"
+            value={shown.tandemMasterId}
+            groups={crewGroups(masters, masterDayIds, dayLabel)}
+            emptyLabel="Tandemmaster wählen"
+            clearLabel="Kein Tandemmaster"
+            icon={crewIcon}
             disabled={locked}
-            onClick={() => onOpenVoucher(row)}
-            aria-label={row.voucher_number ? `Gutschein ${row.voucher_number}` : 'Gutschein…'}
-            title={row.voucher_number ? `Gutschein ${row.voucher_number}` : 'Gutschein-Nummer eintragen'}
-          >
-            <VoucherIcon />
-            <span>{row.voucher_number ?? 'Gutschein…'}</span>
-          </button>
-          <button
-            type="button"
-            className="voucher-chip-remove"
+            onChange={(v) => save({ ...shown, tandemMasterId: v })}
+          />
+        ))}
+        {/* Only where the booking takes a flyer: a greyed box tells nothing. */}
+        {allowsFlyer && cell('open-card-flyer', 'Kamera', (
+          <ChipSelect
+            className={flyerMissing ? 'warn' : undefined}
+            title={flyerMissing ? 'Video gebucht — noch kein Kameraflieger.' : undefined}
+            label="Kamera"
+            value={shown.cameraFlyerId}
+            groups={crewGroups(flyers, flyerDayIds, dayLabel)}
+            emptyLabel="Kameraflieger wählen"
+            clearLabel="Kein Kameraflieger"
+            icon={crewIcon}
             disabled={locked}
-            onClick={leavingVoucher ? () => setLeaving(false) : removeVoucher}
-            aria-label={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
-            title={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
+            onChange={(v) => save({ ...shown, cameraFlyerId: v })}
+          />
+        ))}
+        {cell('open-card-surcharge', 'Zuschlag', (
+          <ChipSelect
+            className={surchargeDeviates ? 'warn' : undefined}
+            title={surchargeDeviates ? surchargeHint(row.weight_kg, surchargeFromWeight) : undefined}
+            label="Zuschlag"
+            value={shown.weightSurcharge}
+            groups={surchargeGroups}
+            emptyLabel="Zuschlag wählen"
+            disabled={locked}
+            onChange={(v) => { if (v !== '') save({ ...shown, weightSurcharge: v }) }}
+          />
+        ))}
+        {/* A manual price stays put whatever the booking says, so it is marked. */}
+        {cell('open-card-price-cell', 'Preis', (
+          <span
+            className={row.price_override ? 'open-card-price price-override' : 'open-card-price'}
+            title={row.price_override ? 'Abweichender Preis' : undefined}
           >
-            {leavingVoucher ? <UndoIcon /> : <CloseIcon size={14} />}
-          </button>
-        </div>
-      ) : (
+            {row.price != null ? formatEuro(row.price) : ''}
+          </span>
+        ))}
+        {/* The row's one action, as a pill with its knob. Never collects a row
+            whose last change is still on the way. */}
         <button
           type="button"
-          className="open-card-voucher voucher-chip voucher-chip-add"
-          disabled={locked}
-          onClick={addVoucher}
+          className="open-card-action"
+          onClick={() => onCollect(row)}
+          disabled={busy || pending}
+          aria-label={`${name} kassieren`}
         >
-          + Gutschein
+          <span className="open-card-action-label">Kassieren</span>
+          <span className="open-card-action-knob" aria-hidden="true">
+            <ArrowIcon />
+          </span>
         </button>
-      )}
+      </div>
+
+      <div className="open-card-bottom">
+        {cell('open-card-booking', 'Leistung', (
+          <SegmentedPicker
+            label="Leistung"
+            value={shown.extraBooking}
+            options={BOOKING_CHOICES}
+            disabled={locked}
+            onChange={(v) => save({ ...shown, extraBooking: v })}
+          />
+        ))}
+        {/* The voucher's service, only when paying by voucher. Beside Leistung,
+            with the same pictures: what is booked next to what the voucher
+            covers. Clicking the picked one again clears it, as the dropdown's
+            empty option did. */}
+        {voucher && cell('open-card-voucher-service', 'Gutschein-Leistung', (
+          <SegmentedPicker
+            label="Gutschein-Leistung"
+            value={shown.voucherService}
+            options={VOUCHER_CHOICES}
+            disabled={locked}
+            onChange={(v) => save(withVoucherService(shown, v))}
+            onClear={() => save(withVoucherService(shown, ''))}
+          />
+        ))}
+        {/* A row with no payment yet shows neither picked. */}
+        {tillShown && cell('open-card-payment', 'Zahlung', (
+          <SegmentedPicker
+            label="Zahlung"
+            value={till}
+            options={TILL_CHOICES}
+            disabled={locked}
+            onChange={pickTill}
+          />
+        ))}
+        {/* The voucher as a chip: its number opens the dialog, × removes it. */}
+        {cell('open-card-voucher', 'Gutschein', voucher ? (
+          <div className={leavingVoucher ? 'voucher-chip leaving' : 'voucher-chip'}>
+            <button
+              type="button"
+              className="voucher-chip-open"
+              disabled={locked}
+              onClick={() => onOpenVoucher(row)}
+              aria-label={row.voucher_number ? `Gutschein ${row.voucher_number}` : 'Gutschein…'}
+              title={row.voucher_number ? `Gutschein ${row.voucher_number}` : 'Gutschein-Nummer eintragen'}
+            >
+              <VoucherIcon />
+              <span>{row.voucher_number ?? 'Gutschein…'}</span>
+            </button>
+            <button
+              type="button"
+              className="voucher-chip-remove"
+              disabled={locked}
+              onClick={leavingVoucher ? () => setLeaving(false) : removeVoucher}
+              aria-label={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
+              title={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
+            >
+              {leavingVoucher ? <UndoIcon /> : <CloseIcon size={14} />}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="voucher-chip voucher-chip-add"
+            disabled={locked}
+            onClick={addVoucher}
+          >
+            + Gutschein
+          </button>
+        ))}
+      </div>
 
       {error && <p role="alert" className="error open-card-error">{error}</p>}
     </article>

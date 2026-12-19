@@ -443,14 +443,24 @@ test('rejects empty-string payment_method with 400', async () => {
   await app.close()
 })
 
-test('rejects null payment_method with 400', async () => {
+test('null payment_method puts the row back to no payment, priced without the voucher', async () => {
   const { app } = testServer()
   const { id } = (await app.inject({ method: 'POST', url: '/api/registrations', payload: validBody() })).json()
+  const fresh = (await app.inject({
+    method: 'PATCH', url: `/api/registrations/${id}`, payload: { load_number: 1 }
+  })).json()
+  await app.inject({
+    method: 'PATCH', url: `/api/registrations/${id}`,
+    payload: { payment_method: 'voucher', voucher_number: 'GS-1', voucher_service: 'jump' }
+  })
   const res = await app.inject({
     method: 'PATCH', url: `/api/registrations/${id}`,
-    payload: { payment_method: null }
+    payload: { payment_method: null, voucher_number: null, voucher_service: null }
   })
-  expect(res.statusCode).toBe(400)
+  expect(res.statusCode).toBe(200)
+  expect(res.json().payment_method).toBeNull()
+  expect(res.json().voucher_number).toBeNull()
+  expect(res.json().price).toBe(fresh.price)
   await app.close()
 })
 

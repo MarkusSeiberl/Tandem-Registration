@@ -233,7 +233,11 @@ export function registerRegistrationRoutes(
     delete body.paid_at
     if (paid !== undefined && typeof paid !== 'boolean')
       return reply.code(400).send({ error: 'Kassiert-Status ungültig' })
-    if ('payment_method' in body && !PAYMENT_METHODS.includes(body.payment_method))
+    // null puts the row back to "no payment yet", as a guest stands after
+    // registering: the manifest's card does that when a voucher is removed and
+    // no Bar or Karte was picked for the rest.
+    if ('payment_method' in body && body.payment_method !== null &&
+        !PAYMENT_METHODS.includes(body.payment_method))
       return reply.code(400).send({ error: 'Zahlungsart ungültig' })
     // Cleared with null like camera_flyer_id; a load is only ever counted
     // upwards, so a negative number is a typo, not a load.

@@ -5,7 +5,7 @@ import type {
   WeightSurcharge,
 } from './api'
 import {
-  ArrowIcon, CardIcon, CashIcon, JumpIcon, UndoIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
+  ArrowIcon, CardIcon, CashIcon, JumpIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
 } from './ChoiceIcons'
 import CloseIcon from './CloseIcon'
 import Avatar from './Avatar'
@@ -110,8 +110,6 @@ export default function OpenCard({
   // The load number being typed. Held apart from the row so a live refresh
   // cannot overwrite digits mid-entry; null when nothing is being typed.
   const [loadDraft, setLoadDraft] = useState<string | null>(null)
-  // The voucher is on its way out and waits for Bar or Karte to fall back on.
-  const [leaving, setLeaving] = useState(false)
 
   // Once the row's last save has answered, the row is the truth again: the
   // server's values on success, the stored ones after a failure.
@@ -132,15 +130,12 @@ export default function OpenCard({
   const surchargeFromWeight = surchargeForWeight(row.weight_kg)
   const surchargeDeviates = shown.weightSurcharge !== surchargeFromWeight
   const voucher = showsVoucher(shown)
-  const leavingVoucher = leaving && voucher
-  // With a voucher, Bar/Karte is only a question once something is left to pay,
-  // or while the voucher is being removed. Before the prices are in it shows,
-  // locked like every other field.
+  // With a voucher, Bar/Karte is only a question once something is left to pay.
+  // Before the prices are in it shows, locked like every other field.
   const due = prices ? dueOf(shown, storedVerdict(row), prices) : null
-  const tillShown = !voucher || leavingVoucher || due === null || voucherTillApplies(shown, due)
-  const till: CollectedVia | '' = leavingVoucher
-    ? ''
-    : shown.paymentMethod === 'voucher' ? shown.voucherPaymentMethod : shown.paymentMethod
+  const tillShown = !voucher || due === null || voucherTillApplies(shown, due)
+  const till: CollectedVia | '' =
+    shown.paymentMethod === 'voucher' ? shown.voucherPaymentMethod : shown.paymentMethod
   const error = saver.error(row.id)
   const flag = voucherFlags(row).join(' ')
 
@@ -164,29 +159,23 @@ export default function OpenCard({
   }
 
   function pickTill(next: CollectedVia) {
-    if (leavingVoucher) leaveVoucher(next)
-    else if (voucher) save({ ...shown, voucherPaymentMethod: next })
+    if (voucher) save({ ...shown, voucherPaymentMethod: next })
     else save({ ...shown, paymentMethod: next })
   }
 
-  // Leaving the voucher clears its number and everything that came with it,
-  // which nobody wants by a slip; the question names what it falls back to.
-  function leaveVoucher(next: CollectedVia) {
+  // Removing the voucher puts the card back as it was before: the till picked
+  // for the rest becomes the payment, or with none picked there is no payment
+  // yet, as after registering. It clears the number and everything that came
+  // with it, which nobody wants by a slip, so a number is asked about first.
+  function removeVoucher() {
+    const next = shown.voucherPaymentMethod
     if (row.voucher_number) {
-      const ok = window.confirm(
-        `Gutschein ${row.voucher_number} von ${name} entfernen und auf ${paymentLabel(next)} umstellen?`,
-      )
+      const ok = window.confirm(next === ''
+        ? `Gutschein ${row.voucher_number} von ${name} entfernen?`
+        : `Gutschein ${row.voucher_number} von ${name} entfernen und auf ${paymentLabel(next)} umstellen?`)
       if (!ok) return
     }
-    setLeaving(false)
     save({ ...shown, paymentMethod: next })
-  }
-
-  // The server takes no "no payment", so a voucher only goes with a till to
-  // fall back on: the one already picked for the rest, or one picked now.
-  function removeVoucher() {
-    if (shown.voucherPaymentMethod !== '') leaveVoucher(shown.voucherPaymentMethod)
-    else setLeaving(true)
   }
 
   // A Bar or Karte already picked pays whatever the voucher leaves.
@@ -361,7 +350,7 @@ export default function OpenCard({
         ))}
         {/* The voucher as a chip: its number opens the dialog, × removes it. */}
         {cell('open-card-voucher', 'Gutschein', voucher ? (
-          <div className={leavingVoucher ? 'voucher-chip leaving' : 'voucher-chip'}>
+          <div className="voucher-chip">
             <button
               type="button"
               className="voucher-chip-open"
@@ -377,11 +366,11 @@ export default function OpenCard({
               type="button"
               className="voucher-chip-remove"
               disabled={locked}
-              onClick={leavingVoucher ? () => setLeaving(false) : removeVoucher}
-              aria-label={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
-              title={leavingVoucher ? 'Entfernen abbrechen' : 'Gutschein entfernen'}
+              onClick={removeVoucher}
+              aria-label="Gutschein entfernen"
+              title="Gutschein entfernen"
             >
-              {leavingVoucher ? <UndoIcon /> : <CloseIcon size={14} />}
+              <CloseIcon size={14} />
             </button>
           </div>
         ) : (

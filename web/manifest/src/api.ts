@@ -151,7 +151,8 @@ export interface ManifestPatch {
   // from the price table and `price_override: 0` hands control back to it.
   price?: number | null
   price_override?: 0 | 1
-  payment_method?: PaymentMethod
+  // null: back to no payment yet (a voucher removed with no till picked).
+  payment_method?: PaymentMethod | null
   voucher_payment_method?: CollectedVia | null
   voucher_number?: string | null
   voucher_service?: VoucherService | null

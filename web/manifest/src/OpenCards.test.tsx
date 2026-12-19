@@ -219,40 +219,44 @@ describe('OpenCards', () => {
     await waitFor(() => expect(collectButton()).toBeEnabled())
   })
 
-  it('a voucher with no till yet asks for Bar or Karte before it goes', async () => {
+  it('a voucher with no till yet goes back to no payment, as before it was added', async () => {
     const user = userEvent.setup()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderCards([makeRow({
+    const calls = deferPatches()
+    const row = makeRow({
       payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
-    })])
+    })
+    renderCards([row])
 
-    // Fully covered: nothing to pay, so no Bar/Karte until the voucher is to go.
+    // Fully covered: nothing to pay, so no Bar/Karte while the voucher stands.
     expect(within(card()).queryByRole('radiogroup', { name: 'Zahlung' })).not.toBeInTheDocument()
     await user.click(within(card()).getByRole('button', { name: 'Gutschein entfernen' }))
 
-    expect(confirm).not.toHaveBeenCalled()
-    expect(patch).not.toHaveBeenCalled()
+    expect(confirm).toHaveBeenCalledWith('Gutschein 12345 von Anna Muster entfernen?')
+    expect(patch).toHaveBeenCalledWith(1, {
+      payment_method: null,
+      voucher_number: null,
+      voucher_service: null,
+    })
+    // Straight back to the plain card: + Gutschein, and Bar/Karte with neither picked.
+    expect(within(card()).getByRole('button', { name: '+ Gutschein' })).toBeInTheDocument()
     for (const option of ['Bar', 'Karte']) expect(pick('Zahlung', option)).not.toBeChecked()
 
-    await user.click(pick('Zahlung', 'Karte'))
-
-    expect(confirm).toHaveBeenCalledWith('Gutschein 12345 von Anna Muster entfernen und auf Karte umstellen?')
-    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ payment_method: 'card', voucher_number: null }))
+    await act(async () => { calls[0].resolve({ ...row, payment_method: null, voucher_number: null, voucher_service: null }) })
     await waitFor(() => expect(collectButton()).toBeEnabled())
   })
 
-  it('removing can be called off before Bar or Karte is picked', async () => {
+  it('a voucher with no till stays when the question is answered with no', async () => {
     const user = userEvent.setup()
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderCards([makeRow({
       payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
     })])
 
     await user.click(within(card()).getByRole('button', { name: 'Gutschein entfernen' }))
-    await user.click(within(card()).getByRole('button', { name: 'Entfernen abbrechen' }))
 
-    expect(within(card()).queryByRole('radiogroup', { name: 'Zahlung' })).not.toBeInTheDocument()
-    expect(within(card()).getByRole('button', { name: 'Gutschein entfernen' })).toBeInTheDocument()
     expect(patch).not.toHaveBeenCalled()
+    expect(within(card()).getByRole('button', { name: 'Gutschein 12345' })).toBeInTheDocument()
   })
 
   it('no question without a number', async () => {

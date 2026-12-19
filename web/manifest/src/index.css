@@ -1177,11 +1177,6 @@ col.col-action { width: 140px; }
   background: var(--chip-hover);
 }
 
-/* On its way out: struck through until Bar or Karte is picked beside it. */
-.voucher-chip.leaving .voucher-chip-open span {
-  text-decoration: line-through;
-}
-
 .open-card-error {
   margin: 0;
   font-size: 13px;

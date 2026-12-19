@@ -135,7 +135,8 @@ export function changedFields(before: ManifestPatch, after: ManifestPatch): Mani
 
 // What one change from `before` to `after` sends from the list: the fields of
 // the rule-built PATCH it touches, built as the detail screen's Speichern would.
-// Keys the PATCH leaves undefined (no payment method picked) are not sent.
+// Keys the PATCH leaves undefined (no payment method picked) are not sent,
+// except a payment taken away: that goes as null, back to no payment yet.
 export function fieldsToSave(
   before: RowEdit, after: RowEdit, verdict: string | null, prices: Prices,
 ): ManifestPatch {
@@ -143,9 +144,11 @@ export function fieldsToSave(
     patchOf(before, dueOf(before, verdict, prices)),
     patchOf(after, dueOf(after, verdict, prices)),
   )
-  return Object.fromEntries(
+  const fields = Object.fromEntries(
     Object.entries(diff).filter(([, value]) => value !== undefined),
   ) as ManifestPatch
+  if (before.paymentMethod !== '' && after.paymentMethod === '') fields.payment_method = null
+  return fields
 }
 
 export function withVoucherService(e: RowEdit, s: VoucherService | ''): RowEdit {

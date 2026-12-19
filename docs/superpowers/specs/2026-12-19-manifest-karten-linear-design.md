@@ -75,3 +75,18 @@ person rows), and the cards follow it now in place of the Linear list:
 - Kept from before: the chip menus, the save on every pick, the icons with
   text on hover (the reference has text segments; "Sprung+Video+Foto" does
   not fit a segment at this width).
+
+## Follow-up: removing a voucher puts the card back
+
+The user found the struck-through voucher chip (waiting for Bar or Karte) read
+as a removal that did not work, and chose to let the card go back to how it
+stood before the voucher was added:
+
+- × on the voucher chip removes it at once (after the question when a number
+  is entered). A till already picked for the rest becomes the payment; with
+  none picked the row goes back to no payment yet, like a freshly registered
+  guest, and Zahlung shows Bar/Karte with neither picked.
+- For that the server's PATCH now accepts `payment_method: null`. The list's
+  save sends it only when a payment is taken away; the detail screen's save is
+  unchanged.
+- The struck-through state, its undo button and its style are gone.

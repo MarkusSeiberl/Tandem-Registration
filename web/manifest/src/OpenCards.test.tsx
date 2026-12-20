@@ -115,7 +115,8 @@ async function choose(user: ReturnType<typeof userEvent.setup>, label: string, o
 // One choice of a card's icon slider (Leistung, Zahlung).
 const pick = (group: string, option: string, name = 'Anna Muster') =>
   within(within(card(name)).getByRole('radiogroup', { name: group })).getByRole('radio', { name: option })
-const collectButton = () => within(card()).getByRole('button', { name: 'Anna Muster kassieren' })
+// Named for the guest and for what it books ("Anna Muster: Bar kassieren").
+const collectButton = () => within(card()).getByRole('button', { name: /^Anna Muster: / })
 
 interface Deferred {
   resolve: (row: Registration) => void
@@ -495,7 +496,7 @@ describe('OpenCards', () => {
 
     const labels = [...card().querySelectorAll('.open-card-label')].map((l) => l.textContent)
     expect(labels).toEqual([
-      'Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Preis', 'Leistung', 'Gutschein-Leistung',
+      'Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Zu zahlen', 'Leistung', 'Gutschein-Leistung',
       'Zahlung', 'Gutschein',
     ])
     // Drawn only: the chips and sliders carry the label as their name already.
@@ -605,11 +606,29 @@ describe('OpenCards', () => {
     expect(surcharge('Carla Muster')).not.toHaveClass('is-default')
   })
 
-  it('Kassieren is a plain button with its word', () => {
-    renderCards([makeRow()])
+  it('Kassieren is a plain button that says what it books', () => {
+    renderCards([
+      makeRow({ id: 1, first_name: 'Bar', payment_method: 'cash', price: 270 }),
+      makeRow({ id: 2, first_name: 'Karte', payment_method: 'card', price: 270 }),
+      makeRow({ id: 3, first_name: 'Offen', payment_method: null, price: 270 }),
+      makeRow({ id: 4, first_name: 'Rest', payment_method: 'voucher', voucher_payment_method: 'card', price: 100 }),
+      makeRow({ id: 5, first_name: 'Frei', payment_method: 'voucher', voucher_number: '26-001', price: 0 }),
+      makeRow({ id: 6, first_name: 'Ohne', payment_method: 'voucher', price: 100 }),
+    ])
+    const action = (first: string) =>
+      within(screen.getByRole('article', { name: `${first} Muster` })).getByRole('button', { name: /^\S+ Muster: / })
 
-    expect(collectButton()).toHaveTextContent(/^Kassieren$/)
-    expect(collectButton().querySelector('svg')).toBeNull()
+    expect(action('Bar')).toHaveTextContent(/^Bar kassieren$/)
+    expect(action('Bar')).toHaveAccessibleName('Bar Muster: Bar kassieren')
+    expect(action('Karte')).toHaveTextContent(/^Karte kassieren$/)
+    // No till yet: the dialog will ask, so the word ends in dots.
+    expect(action('Offen')).toHaveTextContent(/^Kassieren…$/)
+    // A voucher's rest goes into its own till.
+    expect(action('Rest')).toHaveTextContent(/^Karte kassieren$/)
+    // Nothing owed: the voucher is redeemed at once.
+    expect(action('Frei')).toHaveTextContent(/^Einlösen$/)
+    expect(action('Ohne')).toHaveTextContent(/^Kassieren…$/)
+    expect(action('Bar').querySelector('svg')).toBeNull()
   })
 
   it('marks a missing flyer and a surcharge that disagrees with the weight', () => {

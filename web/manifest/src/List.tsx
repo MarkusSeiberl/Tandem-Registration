@@ -207,6 +207,17 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [collecting, setCollecting] = useState(false)
+  // Cards collected without the dialog, still shown as a receipt in their
+  // place (card layout only).
+  const [receiptIds, setReceiptIds] = useState<Set<number>>(() => new Set())
+  const dropReceipt = useCallback((id: number) => {
+    setReceiptIds((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+  }, [])
   // The Tagesabschluss dialog stands over the list while this is true.
   const [closingOpen, setClosingOpen] = useState(false)
   // The row whose voucher dialog stands over the cards; null while it is closed.
@@ -364,6 +375,7 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   // the collected one is the archive of the day.
   const openRows = sortedRows.filter((r) => r.paid_at == null)
   const paidRows = sortedRows.filter((r) => r.paid_at != null)
+  const cardRows = sortedRows.filter((r) => r.paid_at == null || receiptIds.has(r.id))
   // The bulk action works on the checked rows that are still open. Checked rows
   // in the collected table stay untouched — the dialog says so rather than
   // passing over them in silence.
@@ -410,14 +422,17 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
     setCheckedIds(new Set())
   }
 
-  async function handleSetPaid(row: Registration, paid: boolean) {
+  // Answers whether the change went through, for the receipt's Rückgängig.
+  async function handleSetPaid(row: Registration, paid: boolean): Promise<boolean> {
     setPendingId(row.id)
     setError(null)
     try {
       const updated = await patch(row.id, { paid })
       setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen')
+      return false
     } finally {
       setPendingId(null)
     }
@@ -541,6 +556,16 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
       return
     }
     clearCollected(target)
+    // A card that just vanished says what it booked, with the way back.
+    if (target !== 'selection' && layout === 'cards') {
+      setReceiptIds((prev) => new Set(prev).add(target))
+    }
+  }
+
+  // The receipt's Rückgängig: the same as ↩ in the Kassiert table. A failed
+  // one keeps the receipt, so the way back stays where the operator is.
+  async function undoFromReceipt(row: Registration) {
+    if (await handleSetPaid(row, false)) dropReceipt(row.id)
   }
 
   async function handleCollectSelected(method: CollectedVia) {
@@ -736,7 +761,11 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
           />
           {layout === 'cards' ? (
             <OpenCards
-              rows={openRows}
+              rows={cardRows}
+              receiptIds={receiptIds}
+              onUndo={(row) => { void undoFromReceipt(row) }}
+              onReceiptDone={dropReceipt}
+              undoBusy={pendingId !== null}
               allRows={rows}
               date={date}
               prices={day?.prices ?? null}

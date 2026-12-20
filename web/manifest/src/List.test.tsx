@@ -1336,6 +1336,32 @@ describe('List', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
 
+    it('a card collected without the dialog leaves a receipt with the way back', async () => {
+      const user = userEvent.setup()
+      vi.mocked(api.getSettings).mockResolvedValueOnce({ manifestLayout: 'cards' } as api.Settings)
+      const row = makeRow({ id: 1, first_name: 'Anna', last_name: 'Muster', price: 270, payment_method: 'cash' })
+      vi.mocked(api.list).mockResolvedValue([row])
+      vi.mocked(api.patch).mockImplementation(async (_id, fields) => ({
+        ...row, paid_at: (fields as { paid?: boolean }).paid ? '2026-07-09T12:00:00.000Z' : null,
+      }))
+      renderList({ date: '2026-07-09' })
+      const anna = await screen.findByRole('article', { name: 'Anna Muster' })
+      await waitFor(() => expect(within(anna).getByRole('button', { name: 'Anna Muster: Bar kassieren' })).toBeEnabled())
+
+      await user.click(within(anna).getByRole('button', { name: 'Anna Muster: Bar kassieren' }))
+
+      expect(api.patch).toHaveBeenLastCalledWith(1, { paid: true })
+      const receipt = await screen.findByRole('status')
+      expect(receipt).toHaveTextContent('Anna Muster kassiert · 270 € · Bar')
+      expect(screen.queryByRole('article', { name: 'Anna Muster' })).not.toBeInTheDocument()
+
+      await user.click(within(receipt).getByRole('button', { name: 'Rückgängig' }))
+
+      expect(api.patch).toHaveBeenLastCalledWith(1, { paid: false })
+      expect(await screen.findByRole('article', { name: 'Anna Muster' })).toBeInTheDocument()
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
     it('keeps the table when settings cannot be read', async () => {
       vi.mocked(api.getSettings).mockRejectedValueOnce(new Error('offline'))
       vi.mocked(api.list).mockResolvedValue(rows())

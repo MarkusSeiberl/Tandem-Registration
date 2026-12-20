@@ -15,7 +15,7 @@ import { crewGroups } from './CrewSelect'
 import {
   EXTRA_BOOKINGS, VOUCHER_SERVICES, WEIGHT_SURCHARGES, paymentLabel, voucherServiceLabel,
 } from './labels'
-import { formatEuro, surchargeForWeight } from './pricing'
+import { collectedVia, formatEuro, surchargeForWeight } from './pricing'
 import {
   cameraFlyerAllowed, dueOf, editOf, fieldsToSave, showsVoucher, storedVerdict,
   voucherTillApplies, withVoucherService,
@@ -82,6 +82,17 @@ function surchargeHint(weightKg: number, fromWeight: WeightSurcharge): string {
   }`
 }
 
+// What Kassieren will do, read off the row the way List's startCollect reads
+// it: nothing owed books at once (a voucher is redeemed), a till already
+// named books into it, and otherwise the dialog asks for one (the dots).
+function actionLabel(row: Registration): string {
+  if ((row.price ?? 0) <= 0) return row.payment_method === 'voucher' ? 'Einlösen' : 'Kassieren'
+  const till = collectedVia(row)
+  if (till === 'cash') return 'Bar kassieren'
+  if (till === 'card') return 'Karte kassieren'
+  return 'Kassieren…'
+}
+
 // Why the card carries a warning sign: the club's list rejects the voucher, or it names a
 // different service than the row says the voucher covers. Not for a price
 // difference: nearly every voucher bought before the last price rise has one.
@@ -138,6 +149,7 @@ export default function OpenCard({
   const till: CollectedVia | '' =
     shown.paymentMethod === 'voucher' ? shown.voucherPaymentMethod : shown.paymentMethod
   const error = saver.error(row.id)
+  const action = actionLabel(row)
   const flags = voucherFlags(row)
   const flag = flags.join(' ')
 
@@ -295,8 +307,9 @@ export default function OpenCard({
             onChange={(v) => { if (v !== '') save({ ...shown, weightSurcharge: v }) }}
           />
         ))}
-        {/* A manual price stays put whatever the booking says, so it is marked. */}
-        {cell('open-card-price-cell', 'Preis', (
+        {/* What the guest still pays: with a voucher only the rest. A manual
+            price stays put whatever the booking says, so it is marked. */}
+        {cell('open-card-price-cell', 'Zu zahlen', (
           <span
             className={row.price_override ? 'open-card-price price-override' : 'open-card-price'}
             title={row.price_override ? 'Abweichender Preis' : undefined}
@@ -311,9 +324,9 @@ export default function OpenCard({
           className="open-card-action"
           onClick={() => onCollect(row)}
           disabled={busy || pending}
-          aria-label={`${name} kassieren`}
+          aria-label={`${name}: ${action}`}
         >
-          Kassieren
+          {action}
         </button>
       </div>
 

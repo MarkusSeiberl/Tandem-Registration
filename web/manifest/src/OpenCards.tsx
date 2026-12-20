@@ -1,12 +1,19 @@
 import { useMemo } from 'react'
 import type { Prices, Registration, StammdatenItem } from './api'
+import CollectReceipt from './CollectReceipt'
 import { crewOfDay } from './CrewSelect'
 import { today } from './date'
 import OpenCard from './OpenCard'
 import type { RowSaver } from './useRowSaver'
 
 export interface OpenCardsProps {
-  rows: Registration[]              // open rows, already sorted as today
+  // Open rows, already sorted as today; a row collected a moment ago from
+  // its card stays in its place as a receipt (see receiptIds).
+  rows: Registration[]
+  receiptIds?: Set<number>          // collected rows still shown as a receipt
+  onUndo?: (r: Registration) => void          // the receipt's Rückgängig
+  onReceiptDone?: (id: number) => void        // the receipt's time is up
+  undoBusy?: boolean
   allRows: Registration[]           // the whole day, for crewOfDay
   date: string; prices: Prices | null
   masters: StammdatenItem[]; flyers: StammdatenItem[]
@@ -23,21 +30,30 @@ export interface OpenCardsProps {
 // read-only table when the layout setting asks for it.
 export default function OpenCards({
   rows, allRows, date, prices, masters, flyers, checkedIds, onToggleChecked, onSelect,
-  onCollect, onOpenVoucher, saver, busy,
+  onCollect, onOpenVoucher, saver, busy, receiptIds, onUndo, onReceiptDone, undoBusy = false,
 }: OpenCardsProps) {
   const masterDayIds = useMemo(() => crewOfDay(allRows, 'tandem_master_id'), [allRows])
   const flyerDayIds = useMemo(() => crewOfDay(allRows, 'camera_flyer_id'), [allRows])
   const dayLabel = date === today() ? 'Heute' : 'An diesem Tag'
+  const openCount = rows.filter((r) => r.paid_at == null).length
 
   return (
     <section className="open-cards">
       <h2 className="open-cards-caption">
-        Offen <span className="open-cards-count">{rows.length}</span>
+        Offen <span className="open-cards-count">{openCount}</span>
       </h2>
-      {rows.length === 0 ? (
-        <p className="open-cards-empty">Keine offenen Einträge.</p>
+      {openCount === 0 && <p className="open-cards-empty">Keine offenen Einträge.</p>}
+      {rows.map((row) => row.paid_at != null ? (
+        receiptIds?.has(row.id) && onUndo && onReceiptDone ? (
+          <CollectReceipt
+            key={row.id}
+            row={row}
+            busy={undoBusy}
+            onUndo={onUndo}
+            onDone={onReceiptDone}
+          />
+        ) : null
       ) : (
-        rows.map((row) => (
           <OpenCard
             key={row.id}
             row={row}
@@ -55,8 +71,7 @@ export default function OpenCards({
             saver={saver}
             busy={busy}
           />
-        ))
-      )}
+      ))}
     </section>
   )
 }

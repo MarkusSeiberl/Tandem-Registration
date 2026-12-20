@@ -107,3 +107,19 @@ the guest avatar stay as in the reference):
 - Kassieren is a plain button the shape of the boxes (radius 10): the knob and
   its nudging arrow suggested it could be dragged, which it cannot. A tint of
   the accent at rest, full accent on hover.
+
+## Follow-up: the moment of collecting (impeccable critique, 2026-12-20)
+
+Picked by the user after the critique (23/40); collecting itself is unchanged:
+
+- The amount is labelled "Zu zahlen": it is what the guest still pays, with a
+  voucher only the rest.
+- The button names what it books, read off the row the way startCollect does:
+  "Bar kassieren" / "Karte kassieren" with a till named, "Einlösen" when a
+  voucher leaves nothing to pay, "Kassieren" when nothing is owed otherwise,
+  and "Kassieren…" when the dialog will ask for the till. Its accessible name
+  is "<guest>: <label>".
+- A card collected without the dialog leaves a receipt in its place for 8 s
+  (paused while hovered or focused): "Iris Pichler kassiert · 0 € · Gutschein
+  asdf" with "Rückgängig", the same uncollect as ↩ in the Kassiert table. A
+  failed undo keeps the receipt. Card layout only; the table is unchanged.

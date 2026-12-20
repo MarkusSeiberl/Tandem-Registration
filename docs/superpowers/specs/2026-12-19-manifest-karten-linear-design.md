@@ -154,3 +154,23 @@ Picked by the user after the critique (23/40); collecting itself is unchanged:
   voucher. A number stored and then cleared before closing is taken back.
 - A row that still holds a number becomes a voucher at once, as before. A
   voucher row without a number opened from its chip is not touched.
+
+## Follow-up: the cards as flight tickets (2026-12-20)
+
+From the Tandem-Ticket artboard of the reference canvas
+(https://claude.ai/artifact/SzTuTq9rV5tCyBYVQpSqyV). Look only; every field
+saves and behaves as before.
+
+- A ticket and its stub: passenger and flight left, behind a dashed
+  perforation with a notch at either edge the stub with Zu zahlen, Zahlung and
+  Kassieren. The stub is last in the markup, so Tab reaches Kassieren last.
+- Barlow and Barlow Condensed (bundled via @fontsource, Latin only, so the
+  exe needs no network); navy ink #13233a, quiet #5a6b80.
+- Name in condensed capitals, Load large top right on an underline.
+  Tandemmaster, Kamera, Zuschlag and Gutschein are underlined fields on one
+  four-column grid; Leistung and Gutschein-Leistung are round pills with the
+  pick in words beside them, on the same grid.
+- Kassieren stays green (the app's action colour; orange stays the warning),
+  as an outlined pill, filled on hover. The reference's sliding knob is not
+  taken over (the user rejected a knob earlier). No Load stepper, no
+  "Passagier · Tandem" line, no guest avatar; crew chips keep their initials.

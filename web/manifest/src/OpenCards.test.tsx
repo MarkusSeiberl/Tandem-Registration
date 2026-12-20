@@ -510,8 +510,8 @@ describe('OpenCards', () => {
 
     const labels = [...card().querySelectorAll('.open-card-label')].map((l) => l.textContent)
     expect(labels).toEqual([
-      'Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Zu zahlen', 'Leistung', 'Gutschein-Leistung',
-      'Zahlung', 'Gutschein',
+      'Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Gutschein', 'Leistung', 'Gutschein-Leistung',
+      'Zu zahlen', 'Zahlung',
     ])
     // Drawn only: the chips and sliders carry the label as their name already.
     expect(within(card()).getByText('Tandemmaster', { selector: '.open-card-label' }))

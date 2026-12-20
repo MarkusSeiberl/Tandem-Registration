@@ -50,6 +50,18 @@
   --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px rgba(16, 24, 40, 0.03);
   --field-line: #e5e7eb;
   --field-line-hover: #c7cbd4;
+  /* The open cards as flight tickets: navy ink, underlined fields, a stub. */
+  --ticket-display: 'Barlow Condensed', var(--sans);
+  --ticket-text: 'Barlow', var(--sans);
+  --ticket-ink: #13233a;
+  --ticket-quiet: #5a6b80;
+  --ticket-line: #cbd5de;
+  --ticket-line-hover: #8fa0b3;
+  --ticket-stub: #fafbfc;
+  --ticket-pill-on-bg: #13233a;
+  --ticket-pill-on-ink: #ffffff;
+  --ticket-pill-off-ink: #42526a;
+  --ticket-shadow: 0 1px 0 #d3dce5, 0 8px 24px rgba(19, 35, 58, 0.06);
   --chip-hover: rgba(16, 24, 40, 0.05);
   --menu-bg: #ffffff;
   --warn-line: rgba(194, 65, 12, 0.45);
@@ -102,6 +114,15 @@
     --card-shadow: none;
     --field-line: #323b48;
     --field-line-hover: #4a5566;
+    --ticket-ink: var(--text-h);
+    --ticket-quiet: #a7aebb;
+    --ticket-line: #3a4453;
+    --ticket-line-hover: #66738a;
+    --ticket-stub: #171d27;
+    --ticket-pill-on-bg: #e6ebf2;
+    --ticket-pill-on-ink: #13233a;
+    --ticket-pill-off-ink: #c2c9d4;
+    --ticket-shadow: none;
     --chip-hover: rgba(255, 255, 255, 0.065);
     --menu-bg: #222a36;
     --warn-line: rgba(255, 138, 99, 0.55);
@@ -825,81 +846,119 @@ col.col-action { width: 140px; }
   margin: 0;
 }
 
-/* Two columns: the fields, and Kassieren beside the first row. Kassieren is
-   last in the markup (Tab reaches it after the payment), the grid puts it
-   back top right; the second row and the error line span both. */
+/* An open tandem as a flight ticket: the passenger and the flight on the
+   left, and behind a dashed perforation with a notch at either end the stub
+   with what is owed, the till and Kassieren. Fields are underlines, not
+   boxes; picks are round pills. */
 .open-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 148px;
-  column-gap: 16px;
-  row-gap: 14px;
-  padding: 16px 20px;
+  --stub-w: 288px;
+  position: relative;
+  display: flex;
+  font-family: var(--ticket-text);
+  color: var(--ticket-ink);
   background: var(--panel-bg);
   border: 1px solid var(--card-line);
-  border-radius: 16px;
-  box-shadow: var(--card-shadow);
+  border-radius: 14px;
+  box-shadow: var(--ticket-shadow);
   transition: border-color 200ms ease-out;
 }
 
-/* A flagged voucher: the border says it, the reason is written under the
+/* The notches: half a circle of the page cut into each edge where the
+   perforation meets it, with the ticket's edge drawn round it. */
+.open-card::before,
+.open-card::after {
+  content: '';
+  position: absolute;
+  right: calc(var(--stub-w) - 13px);
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  background: var(--bg);
+  border: 1px solid var(--card-line);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* Cut a little past the middle, so the ticket's own edge does not run
+   across the notch. */
+.open-card::before {
+  top: -14px;
+  clip-path: inset(calc(50% - 2px) -1px -1px -1px);
+}
+
+.open-card::after {
+  bottom: -14px;
+  clip-path: inset(-1px -1px calc(50% - 2px) -1px);
+}
+
+/* A flagged voucher: the edge says it, the reason is written under the
    name. No tint: .voucher-flagged above tints the table's rows, and the card
    comes later so its own ground stays. */
-.open-card.voucher-flagged {
-  background: var(--panel-bg);
+.open-card.voucher-flagged,
+.open-card.voucher-flagged::before,
+.open-card.voucher-flagged::after {
   border-color: var(--warn-line);
 }
 
-.open-card-top,
-.open-card-bottom {
+.open-card.voucher-flagged {
+  background: var(--panel-bg);
+  box-shadow: 0 0 0 1px var(--warn-line), var(--ticket-shadow);
+}
+
+.open-card-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 22px 32px 24px;
+}
+
+.open-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* The services sit on the fields' grid, two columns each, so Gutschein-
+   Leistung starts under Zuschlag on every ticket. */
+.open-card-fields,
+.open-card-services {
   display: grid;
-  column-gap: 16px;
-  align-items: end;
-}
-
-.open-card-top {
-  grid-column: 1;
-  grid-row: 1;
-  grid-template-columns: 18px minmax(0, 1fr) 56px 232px 232px 176px 84px;
-}
-
-.open-card-action-cell {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: end;
-}
-
-.open-card-bottom,
-.open-card-error {
-  grid-column: 1 / -1;
-}
-
-.open-card-bottom {
-  grid-template-columns: repeat(2, minmax(0, 3fr)) minmax(0, 2fr) minmax(0, 2.4fr);
-  padding-top: 14px;
-  border-top: 1px solid var(--card-divider);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 28px;
 }
 
 /* Fixed cells, so a left-out field leaves its gap instead of pulling the
    next one into its place. */
-.open-card-check { grid-column: 1; }
-.open-card-guest { grid-column: 2; }
-.open-card-load { grid-column: 3; }
-.open-card-master { grid-column: 4; }
-.open-card-flyer { grid-column: 5; }
-.open-card-surcharge { grid-column: 6; }
-.open-card-price-cell { grid-column: 7; }
-.open-card-booking { grid-column: 1; }
-.open-card-voucher-service { grid-column: 2; }
-.open-card-payment { grid-column: 3; }
+.open-card-master { grid-column: 1; }
+.open-card-flyer { grid-column: 2; }
+.open-card-surcharge { grid-column: 3; }
 .open-card-voucher { grid-column: 4; }
+.open-card-booking { grid-column: 1 / span 2; }
+.open-card-voucher-service { grid-column: 3 / span 2; }
 
-/* Centred on the 40px controls, not on the label over them. */
+.open-card-stub {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  width: var(--stub-w);
+  box-sizing: border-box;
+  padding: 22px 28px 24px;
+  background: var(--ticket-stub);
+  border-left: 2px dashed var(--ticket-line);
+  border-radius: 0 13px 13px 0;
+}
+
 .open-card-check {
-  align-self: end;
-  width: 18px;
-  height: 18px;
-  margin: 0 0 11px;
-  accent-color: var(--accent);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 8px 0 0;
+  accent-color: var(--ticket-ink);
+  cursor: pointer;
 }
 
 .open-card-check:focus-visible {
@@ -907,8 +966,15 @@ col.col-action { width: 140px; }
   outline-offset: 2px;
 }
 
-/* Where a label stands over the fields: what the card's saves are doing.
-   Empty most of the time; read out when it changes. */
+.open-card-price-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Beside Zu zahlen: what the card's saves are doing. Empty most of the
+   time; read out when it changes. */
 .open-card-status {
   display: flex;
   align-items: center;
@@ -918,17 +984,19 @@ col.col-action { width: 140px; }
   font-size: 12px;
   font-weight: 500;
   line-height: 14px;
-  color: var(--text-quiet);
+  color: var(--ticket-quiet);
 }
 
-/* A save that did not go through: the field it was about is outlined in the
-   error colour until a save goes through; the line under the card says it. */
-.open-card-cell.failed .chip,
-.open-card-cell.failed .segmented,
-.open-card-cell.failed .voucher-chip,
+/* A save that did not go through: the field it was about is marked in the
+   error colour until a save goes through; the line under the fields says it. */
+.open-card .open-card-cell.failed .chip,
+.open-card .open-card-cell.failed .voucher-chip,
 .open-card .open-card-cell.failed input {
+  border-bottom-color: var(--error-text);
+}
+
+.open-card .open-card-cell.failed .segmented-option {
   border-color: var(--error-text);
-  box-shadow: 0 0 0 1px var(--error-text);
 }
 
 /* Why every field is greyed out: said once, above the cards. */
@@ -944,36 +1012,32 @@ col.col-action { width: 140px; }
 .open-card-cell {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
 .open-card-label {
-  font-size: 11px;
+  font-family: var(--ticket-display);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.1em;
+  line-height: 16px;
   text-transform: uppercase;
-  color: var(--text-quiet);
-}
-
-.open-card-guest {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 40px;
+  color: var(--ticket-quiet);
 }
 
 .open-card-who {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
 .open-card-name-line {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -983,15 +1047,18 @@ col.col-action { width: 140px; }
 }
 
 /* The one way from a card into the detail screen: the controls around it
-   keep their clicks. Reads as the name, not as one more button. */
+   keep their clicks. Reads as the passenger's name, not as one more button. */
 .open-card-name {
   min-width: 0;
   padding: 0;
   overflow: hidden;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-h);
+  font-family: var(--ticket-display);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--ticket-ink);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1002,7 +1069,8 @@ col.col-action { width: 140px; }
 
 .open-card-name:hover {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 
 .open-card-name:focus-visible {
@@ -1012,18 +1080,17 @@ col.col-action { width: 140px; }
 }
 
 .open-card-facts {
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
-  color: var(--text-quiet);
+  color: var(--ticket-quiet);
   white-space: nowrap;
 }
 
-/* Why the card is marked, at most two lines; the guest cell grows upward
-   into the labels' row, so the card keeps its height. */
+/* Why the card is marked, at most two lines. */
 .open-card-flag-text {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
   color: var(--warn-text);
@@ -1031,24 +1098,43 @@ col.col-action { width: 140px; }
   -webkit-line-clamp: 2;
 }
 
-/* Scoped under .open-card so it outranks the global .field input. */
+/* Load, top right like a flight number: large, on its underline. Scoped
+   under .open-card so it outranks the global .field input. */
+.open-card-load {
+  flex: none;
+  align-items: flex-end;
+}
+
 .open-card .open-card-load input {
-  width: 100%;
-  height: 40px;
-  padding: 0 6px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
+  width: 72px;
+  height: 44px;
+  padding: 0;
+  font-family: var(--ticket-display);
+  font-size: 38px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--text-h);
-  text-align: center;
-  background: var(--panel-bg);
-  border: 1px solid var(--field-line);
-  border-radius: 10px;
+  color: var(--ticket-ink);
+  text-align: right;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--ticket-line);
+  border-radius: 0;
+  -moz-appearance: textfield;
+}
+
+.open-card .open-card-load input::-webkit-outer-spin-button,
+.open-card .open-card-load input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
 }
 
 .open-card .open-card-load input:hover:not(:disabled) {
-  border-color: var(--field-line-hover);
+  border-bottom-color: var(--ticket-line-hover);
+}
+
+.open-card .open-card-load input:focus {
+  outline: none;
+  border-bottom-color: var(--ticket-ink);
 }
 
 .open-card .open-card-load input:focus-visible {
@@ -1061,44 +1147,44 @@ col.col-action { width: 140px; }
 }
 
 .open-card .open-card-load input::placeholder {
-  color: var(--text-quiet);
-}
-
-.open-card-price-cell {
-  text-align: right;
+  color: var(--ticket-line-hover);
 }
 
 .open-card-price {
   display: block;
-  font-size: 20px;
+  font-family: var(--ticket-display);
+  font-size: 52px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 40px;
-  color: var(--text-h);
+  line-height: 1;
+  color: var(--ticket-ink);
 }
 
 /* A manual price: a booking change will not move it. */
 .open-card-price.price-override {
   text-decoration: underline dotted;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
   cursor: help;
 }
 
-/* Kassieren, the row's one action: a plain button the shape of the boxes
-   beside it, nothing on it that looks as if it could be dragged. A tint of
-   the accent, so eight of them down the page do not shout; full accent on
-   hover. */
+/* Kassieren, the ticket's one action: a plain pill across the stub, the
+   accent as its outline and words, so eight of them down the page do not
+   shout; filled on hover. Nothing on it that looks as if it could be
+   dragged. */
 .open-card-action {
-  width: 148px;
-  height: 40px;
-  padding: 0 12px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  font-family: var(--ticket-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--accent);
-  background: var(--action-track);
-  border: 0;
-  border-radius: 10px;
+  background: var(--panel-bg);
+  border: 1.5px solid var(--accent);
+  border-radius: 26px;
   cursor: pointer;
   transition: background-color 150ms ease-out, color 150ms ease-out, transform 100ms ease-out;
 }
@@ -1122,6 +1208,180 @@ col.col-action { width: 140px; }
   cursor: not-allowed;
 }
 
+/* The ticket's fields: the value on an underline, no box. */
+.open-card .chip,
+.open-card .voucher-chip {
+  height: 40px;
+  padding: 0;
+  font-family: var(--ticket-text);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ticket-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--ticket-line);
+  border-radius: 0;
+}
+
+.open-card .chip:not(:has(.avatar)) {
+  padding-left: 0;
+}
+
+.open-card .chip .avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.open-card .chip-caret {
+  color: var(--ticket-ink);
+}
+
+.open-card .chip:hover:not(:disabled),
+.open-card .chip[aria-expanded='true'],
+.open-card .voucher-chip:hover {
+  border-bottom-color: var(--ticket-line-hover);
+}
+
+.open-card .chip[aria-expanded='true'] {
+  border-bottom-color: var(--ticket-ink);
+}
+
+.open-card .chip.is-empty,
+.open-card .chip-select.is-default .chip {
+  color: var(--ticket-quiet);
+  font-weight: 500;
+}
+
+.open-card .chip-select.warn .chip {
+  color: var(--warn-text);
+  border-bottom-color: var(--warn-text);
+}
+
+.open-card .voucher-chip button,
+.open-card .voucher-chip.voucher-chip-add {
+  padding: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.open-card .voucher-chip .voucher-chip-open svg {
+  color: var(--ticket-quiet);
+}
+
+.open-card .voucher-chip .voucher-chip-remove {
+  justify-content: center;
+  width: 32px;
+  color: var(--ticket-quiet);
+  border-radius: 50%;
+}
+
+.open-card .voucher-chip button:hover:not(:disabled) {
+  color: var(--ticket-ink);
+  background: none;
+}
+
+.open-card .voucher-chip .voucher-chip-remove:hover:not(:disabled) {
+  background: var(--chip-hover);
+}
+
+/* No voucher: a quiet offer on a dashed underline. */
+.open-card .voucher-chip.voucher-chip-add {
+  justify-content: flex-start;
+  color: var(--ticket-quiet);
+  font-weight: 500;
+  border: 0;
+  border-bottom: 2px dashed var(--ticket-line);
+}
+
+.open-card .voucher-chip.voucher-chip-add:hover:not(:disabled) {
+  color: var(--ticket-ink);
+  background: none;
+  border-bottom-color: var(--ticket-line-hover);
+}
+
+/* Picks as round pills: navy when picked, an outline when not. The pick in
+   words stands beside them. */
+.open-card-pills {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+
+.open-card .segmented {
+  display: flex;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
+.open-card .segmented-thumb {
+  display: none;
+}
+
+.open-card .segmented-option {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  color: var(--ticket-pill-off-ink);
+  background: var(--panel-bg);
+  border: 1.5px solid var(--ticket-line);
+  border-radius: 22px;
+  transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.open-card .segmented-option:hover {
+  color: var(--ticket-ink);
+  border-color: var(--ticket-ink);
+}
+
+.open-card .segmented-option.picked {
+  color: var(--ticket-pill-on-ink);
+  background: var(--ticket-pill-on-bg);
+  border-color: var(--ticket-pill-on-bg);
+}
+
+.open-card .segmented-option:has(input:focus-visible) {
+  outline-offset: 2px;
+}
+
+.open-card .segmented-option svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Zahlung on the stub: two pills sharing its width, in words. */
+.open-card-payment .segmented {
+  width: 100%;
+}
+
+.open-card-payment .segmented-option {
+  flex: 1;
+}
+
+.open-card .segmented-text {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.open-card-current {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ticket-ink);
+  white-space: nowrap;
+}
+
+.open-card-error {
+  margin: 0;
+  font-size: 14px;
+}
 
 /* A card collected without the dialog leaves this line in its place for a
    moment: a step in tone, no box of its own, and the way back. */
@@ -1250,11 +1510,6 @@ col.col-action { width: 140px; }
 .voucher-chip.voucher-chip-add:hover:not(:disabled) {
   color: var(--text-h);
   background: var(--chip-hover);
-}
-
-.open-card-error {
-  margin: 0;
-  font-size: 13px;
 }
 
 /* A field as a picker box (Tandemmaster, Kamera, Zuschlag): the value with
@@ -1538,6 +1793,7 @@ col.col-action { width: 140px; }
 @media (prefers-reduced-motion: reduce) {
   .open-card,
   .open-card-action,
+  .open-card .segmented-option,
   .chip,
   .segmented-thumb,
   .segmented-tip {

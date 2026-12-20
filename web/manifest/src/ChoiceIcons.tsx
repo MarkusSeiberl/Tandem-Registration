@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
-// Line glyphs for the manifest cards' icon sliders (Leistung, Zahlung), drawn
-// in the stroke style of CheckIcon and TrashIcon. All share one height; a wide
-// glyph (two cameras) takes a wider viewBox instead of shrinking.
+// Line glyphs for the manifest cards' service pills (Leistung,
+// Gutschein-Leistung), drawn in the stroke style of CheckIcon and TrashIcon.
+// All share one size; Video + Foto is two of them side by side.
 const HEIGHT = 20
 
 function Glyph({ width = 24, children }: { width?: number; children: ReactNode }) {
@@ -51,20 +51,29 @@ export function JumpIcon() {
 export function VideoIcon() {
   return (
     <Glyph>
-      <rect x="2.5" y="7" width="12.5" height="10" rx="2" />
-      <path d="M15 11l6.5-3.5v9L15 13Z" />
+      <rect x="3" y="7" width="12" height="10" rx="2" />
+      <path d="m15 11 6-3.5v9L15 13" />
     </Glyph>
   )
 }
 
-// Video + Foto: the video camera and a still camera side by side.
+// Foto: a still camera.
+function PhotoIcon() {
+  return (
+    <Glyph>
+      <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
+      <circle cx="12" cy="13.5" r="3" />
+    </Glyph>
+  )
+}
+
+// Video + Foto: the video camera and the still camera side by side, each at
+// full size, so its pill is a stretched circle rather than a cramped one.
 export function VideoPhotoIcon() {
   return (
-    <Glyph width={40}>
-      <rect x="1.5" y="7" width="12" height="10" rx="2" />
-      <path d="M13.5 11 19 8v8l-5.5-3Z" />
-      <path d="M24.5 8H27l1.5-2.5h5L35 8h2a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 37 19H24.5A1.5 1.5 0 0 1 23 17.5v-8A1.5 1.5 0 0 1 24.5 8Z" />
-      <circle cx="30.75" cy="13.25" r="3" />
-    </Glyph>
+    <span className="video-photo-icon">
+      <VideoIcon />
+      <PhotoIcon />
+    </span>
   )
 }

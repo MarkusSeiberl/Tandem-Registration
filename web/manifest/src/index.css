@@ -1352,9 +1352,16 @@ col.col-action { width: 140px; }
   outline-offset: 2px;
 }
 
-.open-card .segmented-option svg {
-  width: 20px;
-  height: 20px;
+/* Video + Foto: two pictures in a stretched circle. */
+.video-photo-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.open-card .segmented-option:has(.video-photo-icon) {
+  width: 64px;
+  padding: 0;
 }
 
 /* Zahlung on the stub: two pills sharing its width, in words. */

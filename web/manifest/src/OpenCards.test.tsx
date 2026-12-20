@@ -272,15 +272,29 @@ describe('OpenCards', () => {
     await waitFor(() => expect(collectButton()).toBeEnabled())
   })
 
-  it('+ Gutschein switches to voucher, keeps Bar for the rest and opens the dialog', async () => {
+  it('+ Gutschein only opens the dialog: nothing changes before a number is entered', async () => {
     const user = userEvent.setup()
     const row = makeRow({ payment_method: 'cash' })
     const { props } = renderCards([row])
 
     await user.click(within(card()).getByRole('button', { name: '+ Gutschein' }))
 
-    expect(patch).toHaveBeenCalledWith(1, { payment_method: 'voucher', voucher_payment_method: 'cash' })
     expect(props.onOpenVoucher).toHaveBeenCalledWith(row)
+    expect(patch).not.toHaveBeenCalled()
+    expect(pick('Zahlung', 'Bar')).toBeChecked()
+  })
+
+  it('+ Gutschein on a row that still holds a number makes it a voucher at once, keeping Bar', async () => {
+    const user = userEvent.setup()
+    const row = makeRow({ payment_method: 'cash', voucher_number: '26-001' })
+    const { props } = renderCards([row])
+
+    await user.click(within(card()).getByRole('button', { name: '+ Gutschein' }))
+
+    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({
+      payment_method: 'voucher', voucher_payment_method: 'cash', voucher_number: '26-001',
+    }))
+    expect(props.onOpenVoucher).not.toHaveBeenCalled()
     await waitFor(() => expect(collectButton()).toBeEnabled())
   })
 

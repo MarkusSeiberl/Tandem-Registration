@@ -219,4 +219,72 @@ describe('VoucherDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(patch).not.toHaveBeenCalled()
   })
+
+  describe('opened from + Gutschein on a row that pays Bar', () => {
+    const cashRow = () => makeRow({
+      payment_method: 'cash', voucher_number: null, voucher_service: null, price: 259,
+    })
+
+    it('closed without a number, nothing is stored: no voucher', async () => {
+      const user = userEvent.setup()
+      const { onClose } = renderDialog(cashRow())
+
+      await user.selectOptions(screen.getByRole('combobox'), 'jump')
+      await user.click(screen.getByRole('button', { name: 'Schließen' }))
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(patch).not.toHaveBeenCalled()
+    })
+
+    it('Escape without a number stores nothing either', async () => {
+      const { onClose } = renderDialog(cashRow())
+
+      // jsdom has no Escape handling for <dialog>: the browser's 'cancel'
+      // event is fired directly.
+      act(() => { document.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })) })
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(patch).not.toHaveBeenCalled()
+    })
+
+    it('the number makes it a voucher, keeping Bar for the rest', async () => {
+      const user = userEvent.setup()
+      renderDialog(cashRow())
+
+      await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001{Enter}')
+
+      expect(patch).toHaveBeenCalledTimes(1)
+      expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({
+        payment_method: 'voucher', voucher_payment_method: 'cash', voucher_number: '26-001',
+      }))
+    })
+
+    it('a service picked before the number is held and goes with it', async () => {
+      const user = userEvent.setup()
+      renderDialog(cashRow())
+
+      await user.selectOptions(screen.getByRole('combobox'), 'jump')
+      expect(patch).not.toHaveBeenCalled()
+      await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001{Enter}')
+
+      expect(patch).toHaveBeenCalledTimes(1)
+      expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({
+        payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+      }))
+    })
+
+    it('a number stored and then cleared before closing is taken back', async () => {
+      const user = userEvent.setup()
+      const { onClose } = renderDialog(cashRow())
+
+      const number = screen.getByLabelText('Gutschein-Nr.')
+      await user.type(number, '26-001{Enter}')
+      await waitFor(() => expect(patch).toHaveBeenCalledTimes(1))
+      await user.clear(number)
+      await user.click(screen.getByRole('button', { name: 'Schließen' }))
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(patch).toHaveBeenLastCalledWith(1, expect.objectContaining({ payment_method: 'cash' })))
+    })
+  })
 })

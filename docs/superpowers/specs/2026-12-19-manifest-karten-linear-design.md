@@ -143,3 +143,14 @@ Picked by the user after the critique (23/40); collecting itself is unchanged:
   two-column grid that keeps it top right), the chips' hover reasons and the
   orange flag reason are accessible descriptions, a manual price says so,
   Delete/Backspace clears Gutschein-Leistung, the checkbox has the green ring.
+
+## Follow-up: + Gutschein without a number (2026-12-20)
+
+- + Gutschein on a row without a number only opens the dialog; nothing is
+  stored. The first save with a number makes the row a voucher, with a Bar or
+  Karte already picked kept for the rest and a service picked before the
+  number sent along with it.
+- Closed (Schließen or Escape) with no number, the row stays as it was: no
+  voucher. A number stored and then cleared before closing is taken back.
+- A row that still holds a number becomes a voucher at once, as before. A
+  voucher row without a number opened from its chip is not touched.

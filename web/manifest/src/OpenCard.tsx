@@ -232,13 +232,18 @@ export default function OpenCard({
     save({ ...shown, paymentMethod: next })
   }
 
-  // A Bar or Karte already picked pays whatever the voucher leaves.
+  // Without a number the dialog asks for one, and nothing changes until it
+  // is entered. A row that still holds a number is a voucher at once, with a
+  // Bar or Karte already picked kept for whatever the voucher leaves.
   function addVoucher() {
+    if (!row.voucher_number) {
+      onOpenVoucher(row)
+      return
+    }
     const keptTill = shown.paymentMethod === 'cash' || shown.paymentMethod === 'card'
       ? shown.paymentMethod
       : shown.voucherPaymentMethod
     save({ ...shown, paymentMethod: 'voucher', voucherPaymentMethod: keptTill })
-    if (!row.voucher_number) onOpenVoucher(row)
   }
 
   const surchargeGroups: ChipGroup<WeightSurcharge>[] = [{

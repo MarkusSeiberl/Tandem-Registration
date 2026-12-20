@@ -25,6 +25,11 @@ export interface VoucherDialogProps {
 // dialog can be closed at any time. The Zuzahlung till is not here: Kassieren
 // asks for it.
 //
+// Opened from + Gutschein on a row that does not pay by voucher yet, nothing
+// is stored until a number is there: the first save with a number makes it a
+// voucher, with a Bar or Karte already picked kept for the rest. Closed with
+// no number, the row stays as it was, as if no voucher had been entered.
+//
 // List mounts this to open it and unmounts it to close it, as with
 // CollectDialog: there is no `open` prop and no close() to call.
 export default function VoucherDialog({ row, prices, save, onClose, error }: VoucherDialogProps) {
@@ -38,6 +43,9 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
   // The number being typed; saved on Enter or on leaving the field, so a live
   // refresh cannot overwrite it mid-entry. null while nothing is typed.
   const [numberDraft, setNumberDraft] = useState<string | null>(null)
+  // The row as it was when the dialog was opened to add a voucher; null when
+  // it already paid by one. Closing without a number puts it back to this.
+  const [addedFrom] = useState<RowEdit | null>(() => row.payment_method === 'voucher' ? null : editOf(row))
 
   // Mount-only, as in CollectDialog. Opened right after Gutschein was picked,
   // the number is what is wanted next, so it gets the cursor.
@@ -50,7 +58,15 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
   // after Gutschein was picked, the stored row can still say Bar while that
   // save is on its way, and a number typed meanwhile would otherwise be
   // cleared by the rules for a guest who does not pay by voucher.
-  const base: RowEdit = { ...(picked ?? editOf(row)), paymentMethod: 'voucher' }
+  const stored = editOf(row)
+  const adding = row.payment_method !== 'voucher'
+  // A Bar or Karte already picked pays whatever the voucher leaves.
+  const keptTill = stored.paymentMethod === 'cash' || stored.paymentMethod === 'card'
+    ? stored.paymentMethod
+    : stored.voucherPaymentMethod
+  const base: RowEdit = picked
+    ? { ...picked, paymentMethod: 'voucher' }
+    : { ...stored, paymentMethod: 'voucher', voucherPaymentMethod: adding ? keptTill : stored.voucherPaymentMethod }
   const voucherNumber = numberDraft ?? base.voucherNumber
   const check = useVoucherCheck(voucherNumber, true)
   // As on the detail screen: no number, no amount. A check that comes back
@@ -84,10 +100,16 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
       : null
 
   // Sends what the change touches against the row as stored, so an amount the
-  // check brought in travels with it.
+  // check brought in travels with it. While the row is not a voucher yet, a
+  // change without a number is only held, and the first one with a number is
+  // measured against the stored row, so it carries the switch to voucher.
   function send(after: RowEdit) {
     if (!prices) return
-    const fields = fieldsToSave(base, after, verdict, prices)
+    if (adding && after.voucherNumber.trim() === '') {
+      setPicked(after)
+      return
+    }
+    const fields = fieldsToSave(adding ? stored : base, after, verdict, prices)
     if (Object.keys(fields).length === 0) return
     setPicked(after)
     inFlight.current += 1
@@ -122,12 +144,27 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
     send(withVoucherNumber(shown, numberDraft))
   }
 
+  // Opened to add a voucher and left without a number: no voucher. Whatever
+  // was stored on the way (a number typed and then cleared) is taken back,
+  // queued after any save still out.
+  function close(commit: boolean) {
+    const number = (numberDraft ?? base.voucherNumber).trim()
+    if (addedFrom && number === '') {
+      if (prices && (!adding || inFlight.current > 0)) {
+        const fields = fieldsToSave(base, addedFrom, verdict, prices)
+        if (Object.keys(fields).length > 0) void save(fields)
+      }
+    } else if (commit) {
+      commitNumber()
+    }
+    onClose()
+  }
+
   // Escape leaves the field without a blur; what was typed is kept all the
   // same, as Schließen keeps it.
   function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
     event.preventDefault()
-    commitNumber()
-    onClose()
+    close(true)
   }
 
   return (
@@ -224,7 +261,7 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
       {error && <p role="alert" className="error">{error}</p>}
 
       <div className="voucher-dialog-actions">
-        <button type="button" className="btn secondary" onClick={onClose}>
+        <button type="button" className="btn secondary" onClick={() => close(false)}>
           Schließen
         </button>
       </div>

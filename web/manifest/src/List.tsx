@@ -222,6 +222,9 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   const [closingOpen, setClosingOpen] = useState(false)
   // The row whose voucher dialog stands over the cards; null while it is closed.
   const [voucherRowId, setVoucherRowId] = useState<number | null>(null)
+  // Opened from + Gutschein: the row is not a voucher until a number is
+  // entered, so not paying by one is no reason to close the dialog.
+  const [voucherAdding, setVoucherAdding] = useState(false)
   // One saver for the cards and the voucher dialog: it keeps each row's saves
   // in order, whichever of the two sent them.
   const saver = useRowSaver((updated) => setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r))))
@@ -390,12 +393,14 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   const selectionSaving = selectedOpenRows.some((r) => saver.pending(r.id))
   // Read out of the open rows on every render, so the dialog shows each save.
   // It closes once the row is collected (here or on another tablet), or once it
-  // no longer pays by voucher with nothing on the way that would change that.
+  // no longer pays by voucher with nothing on the way that would change that,
+  // unless it was opened to add a voucher that has no number yet.
   const voucherRow = openRows.find((r) => r.id === voucherRowId)
   const voucherDialogRow =
-    voucherRow && (voucherRow.payment_method === 'voucher' || saver.pending(voucherRow.id))
+    voucherRow && (voucherRow.payment_method === 'voucher' || saver.pending(voucherRow.id) || voucherAdding)
       ? voucherRow
       : undefined
+  if (voucherAdding && voucherRow?.payment_method === 'voucher') setVoucherAdding(false)
   if (voucherRowId !== null && voucherDialogRow === undefined) setVoucherRowId(null)
   const selectedPaidCount = paidRows.filter((r) => checkedIds.has(r.id)).length
   // A row's own Kassieren is the same action on one row: same dialog, same
@@ -729,7 +734,7 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
           row={voucherDialogRow}
           prices={day?.prices ?? null}
           save={(fields) => saver.save(voucherDialogRow.id, fields)}
-          onClose={() => setVoucherRowId(null)}
+          onClose={() => { setVoucherRowId(null); setVoucherAdding(false) }}
           error={saver.error(voucherDialogRow.id)}
         />
       )}
@@ -782,7 +787,10 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
               onToggleChecked={toggleChecked}
               onSelect={onSelect}
               onCollect={(row) => startCollect(row.id)}
-              onOpenVoucher={(row) => setVoucherRowId(row.id)}
+              onOpenVoucher={(row) => {
+                setVoucherRowId(row.id)
+                setVoucherAdding(row.payment_method !== 'voucher')
+              }}
               saver={saver}
               busy={collecting || deleting}
             />

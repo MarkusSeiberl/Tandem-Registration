@@ -237,6 +237,7 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   // What this day runs on. The list is the screen that shows a day, so the day's
   // prices — and the one action that changes them — belong here.
   const [day, setDay] = useState<DayTables | null>(null)
+  const [dayFailed, setDayFailed] = useState(false)
   const [repricing, setRepricing] = useState(false)
   // Who was on duty as Betriebsleiter. A fact of the day, so it is loaded with
   // the day and written back against that date; the export reads it from there.
@@ -279,10 +280,15 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   // refetched after every refresh so it reflects a reprice straight away. The
   useEffect(() => {
     setDay(null)
+    setDayFailed(false)
   }, [date])
 
+  // A failure is kept so the cards can say why their fields stay locked; the
+  // next refresh tries again.
   useEffect(() => {
-    dayTables(date).then(setDay).catch(() => {})
+    dayTables(date)
+      .then((d) => { setDay(d); setDayFailed(false) })
+      .catch(() => setDayFailed(true))
   }, [date, rows])
 
   // The name belongs to the date, so switching days swaps it. `stale` guards
@@ -766,6 +772,7 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
               onUndo={(row) => { void undoFromReceipt(row) }}
               onReceiptDone={dropReceipt}
               undoBusy={pendingId !== null}
+              pricesFailed={dayFailed}
               allRows={rows}
               date={date}
               prices={day?.prices ?? null}

@@ -549,19 +549,99 @@ describe('OpenCards', () => {
     expect(patch).not.toHaveBeenCalled()
   })
 
-  it('locks the fields until the prices are in', () => {
-    renderCards([makeRow({ extra_booking: 'video', payment_method: 'voucher' })], { prices: null })
+  it('locks the fields until the prices are in, and says so once', () => {
+    renderCards([
+      makeRow({ id: 1, extra_booking: 'video', payment_method: 'voucher' }),
+      makeRow({ id: 2, first_name: 'Bruno', payment_method: 'cash' }),
+    ], { prices: null })
 
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Die Preise für diesen Tag werden geladen. Bis dahin sind die Felder gesperrt.')
     expect(field('Load')).toBeDisabled()
     for (const label of ['Tandemmaster', 'Kamera', 'Zuschlag']) {
       expect(chip(label)).toBeDisabled()
     }
-    for (const group of ['Leistung', 'Zahlung', 'Gutschein-Leistung']) {
+    for (const group of ['Leistung', 'Gutschein-Leistung']) {
       for (const radio of within(within(card()).getByRole('radiogroup', { name: group })).getAllByRole('radio')) {
         expect(radio).toBeDisabled()
       }
     }
+    // A voucher's till waits for the prices: whether anything is left to pay
+    // is not known yet, and it must not show only to vanish again.
+    expect(within(card()).queryByRole('radiogroup', { name: 'Zahlung' })).not.toBeInTheDocument()
+    expect(pick('Zahlung', 'Bar', 'Bruno Muster')).toBeDisabled()
     expect(within(card()).getByRole('button', { name: 'Gutschein…' })).toBeDisabled()
+  })
+
+  it('says when the prices could not be loaded', () => {
+    renderCards([makeRow()], { prices: null, pricesFailed: true })
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Die Preise für diesen Tag konnten nicht geladen werden.')
+  })
+
+  it('says "Speichert…" while a pick is on its way and "Gespeichert" once it is in', async () => {
+    const user = userEvent.setup()
+    const calls = deferPatches()
+    const row = makeRow()
+    renderCards([row])
+
+    await user.click(pick('Leistung', 'Video'))
+    const status = card().querySelector('.open-card-status')
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    expect(status).toHaveTextContent('Speichert…')
+
+    await act(async () => { calls[0].resolve({ ...row, extra_booking: 'video' }) })
+    expect(status).toHaveTextContent('Gespeichert')
+    await waitFor(() => expect(status).toHaveTextContent(/^$/), { timeout: 3000 })
+  })
+
+  it('a failed save marks its field and says the old value is back', async () => {
+    const user = userEvent.setup()
+    const calls = deferPatches()
+    renderCards([makeRow({ payment_method: null })])
+
+    await user.click(pick('Zahlung', 'Karte'))
+    await act(async () => { calls[0].reject(new Error('Zahlungsart ungültig')) })
+
+    expect(within(card()).getByRole('alert')).toHaveTextContent(
+      'Zahlung nicht gespeichert: Zahlungsart ungültig. Der vorige Wert steht wieder da.')
+    expect(within(card()).getByRole('radiogroup', { name: 'Zahlung' }).closest('.open-card-cell')).toHaveClass('failed')
+    expect(within(card()).getByRole('radiogroup', { name: 'Leistung' }).closest('.open-card-cell')).not.toHaveClass('failed')
+    expect(card().querySelector('.open-card-status')).toHaveTextContent(/^$/)
+  })
+
+  it('Tab reaches Kassieren after the payment and the voucher', () => {
+    renderCards([makeRow()])
+
+    const buttons = within(card()).getAllByRole('button')
+    expect(buttons[buttons.length - 1]).toBe(collectButton())
+  })
+
+  it('reads out the reasons that are shown on hover or in orange', () => {
+    renderCards([
+      makeRow({ id: 1, extra_booking: 'video', weight_kg: 95, weight_surcharge: 'none', price_override: 1 }),
+      makeRow({ id: 2, first_name: 'Bruno', payment_method: 'voucher', voucher_number: '26-001', voucher_check_status: 'not_found' }),
+    ])
+
+    expect(chip('Kamera')).toHaveAccessibleDescription('Video gebucht — noch kein Kameraflieger.')
+    expect(chip('Zuschlag')).toHaveAccessibleDescription('95 kg — Zuschlag ab 90 kg wäre fällig.')
+    expect(within(card()).getByText('(abweichender Preis)', { exact: false })).toHaveClass('visually-hidden')
+    const bruno = card('Bruno Muster')
+    expect(within(bruno).getByRole('button', { name: 'Bruno Muster' }))
+      .toHaveAccessibleDescription('Nummer nicht in der Gutscheinliste.')
+    expect(within(bruno).getByRole('button', { name: /^Bruno Muster: / }))
+      .toHaveAccessibleDescription('Nummer nicht in der Gutscheinliste.')
+  })
+
+  it('Delete takes back the voucher service, as a second click does', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow({ payment_method: 'voucher', voucher_service: 'jump', price: 0 })])
+
+    pick('Gutschein-Leistung', 'Sprung').focus()
+    await user.keyboard('{Delete}')
+
+    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ voucher_service: null }))
   })
 
   it('flags a service that differs from the club list', () => {

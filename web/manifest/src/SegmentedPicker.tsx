@@ -15,8 +15,8 @@ export interface SegmentedPickerProps<T extends string> {
   disabled?: boolean
   className?: string
   onChange: (value: T) => void
-  // Where nothing picked is a valid answer: clicking the picked one again
-  // takes it back. Without it, that click does nothing.
+  // Where nothing picked is a valid answer: clicking the picked one again, or
+  // Delete/Backspace on the group, takes it back. Without it, both do nothing.
   onClear?: () => void
 }
 
@@ -38,6 +38,12 @@ export default function SegmentedPicker<T extends string>({
       aria-disabled={disabled || undefined}
       className={className ? `segmented ${className}` : 'segmented'}
       style={style}
+      onKeyDown={(e) => {
+        if (onClear && value !== '' && !disabled && (e.key === 'Delete' || e.key === 'Backspace')) {
+          e.preventDefault()
+          onClear()
+        }
+      }}
     >
       {picked >= 0 && <span className="segmented-thumb" aria-hidden="true" />}
       {options.map((o) => (

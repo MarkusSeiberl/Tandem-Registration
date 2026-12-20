@@ -138,6 +138,8 @@ export default function ChipSelect<T extends string | number>({
   let next = clearLabel ? 1 : 0
   return (
     <div ref={rootRef} className={className ? `chip-select ${className}` : 'chip-select'} title={title}>
+      {/* The reason a warned chip shows on hover, read out as well. */}
+      {title && <span id={`${id}-hint`} className="visually-hidden">{title}</span>}
       <button
         ref={chipRef}
         type="button"
@@ -146,6 +148,7 @@ export default function ChipSelect<T extends string | number>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`${label}: ${text}`}
+        aria-describedby={title ? `${id}-hint` : undefined}
         onClick={() => (open ? closeMenu() : openMenu())}
         onKeyDown={onChipKey}
       >

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import type {
-  CollectedVia, ExtraBooking, Prices, Registration, StammdatenItem, VoucherService,
+  CollectedVia, ExtraBooking, ManifestPatch, Prices, Registration, StammdatenItem, VoucherService,
   WeightSurcharge,
 } from './api'
+import CheckIcon from './CheckIcon'
 import {
   JumpIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
 } from './ChoiceIcons'
@@ -110,6 +111,29 @@ function voucherFlags(row: Registration): string[] {
   return flags
 }
 
+// How long "Gespeichert" stands beside Kassieren once a save has answered.
+const SAVED_MS = 1500
+
+// The field on the card a saved key belongs to, by its label, so a failed save
+// can mark the field it was about. A payment_method that comes or goes with
+// the voucher is the voucher's; otherwise it is the till.
+function cellsOf(fields: ManifestPatch): Set<string> {
+  const voucherKeys = ['voucher_number', 'voucher_topup', 'voucher_amount', 'voucher_accepted'] as const
+  const aboutVoucher = voucherKeys.some((k) => k in fields) ||
+    fields.payment_method === 'voucher' || fields.payment_method === null
+  const cells = new Set<string>()
+  if ('load_number' in fields) cells.add('Load')
+  if ('tandem_master_id' in fields) cells.add('Tandemmaster')
+  if ('camera_flyer_id' in fields) cells.add('Kamera')
+  if ('weight_surcharge' in fields) cells.add('Zuschlag')
+  if ('extra_booking' in fields) cells.add('Leistung')
+  if ('voucher_service' in fields && !aboutVoucher) cells.add('Gutschein-Leistung')
+  if ('voucher_payment_method' in fields && !aboutVoucher) cells.add('Zahlung')
+  if ('payment_method' in fields) cells.add(aboutVoucher ? 'Gutschein' : 'Zahlung')
+  else if (aboutVoucher) cells.add('Gutschein')
+  return cells
+}
+
 // One open tandem, edited where it stands: every pick is saved at once.
 export default function OpenCard({
   row, prices, masters, flyers, masterDayIds, flyerDayIds, dayLabel, checked,
@@ -122,6 +146,12 @@ export default function OpenCard({
   // The load number being typed. Held apart from the row so a live refresh
   // cannot overwrite digits mid-entry; null when nothing is being typed.
   const [loadDraft, setLoadDraft] = useState<string | null>(null)
+  // The fields the card's last failed save was about, marked until a save
+  // goes through; null when there is nothing to mark.
+  const [failed, setFailed] = useState<Set<string> | null>(null)
+  // "Gespeichert" stands for a moment once the last save went through.
+  const [saved, setSaved] = useState(false)
+  const flagId = useId()
 
   // Once the row's last save has answered, the row is the truth again: the
   // server's values on success, the stored ones after a failure.
@@ -130,7 +160,14 @@ export default function OpenCard({
   if (pending !== wasPending) {
     setWasPending(pending)
     if (!pending) setPicked(null)
+    setSaved(!pending && saver.error(row.id) === null)
   }
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(false), SAVED_MS)
+    return () => window.clearTimeout(timer)
+  }, [saved])
 
   const shown = picked ?? editOf(row)
   // Picks can only be turned into a PATCH once the day's prices are in: the
@@ -142,14 +179,17 @@ export default function OpenCard({
   const surchargeFromWeight = surchargeForWeight(row.weight_kg)
   const surchargeDeviates = shown.weightSurcharge !== surchargeFromWeight
   const voucher = showsVoucher(shown)
-  // With a voucher, Bar/Karte is only a question once something is left to pay.
-  // Before the prices are in it shows, locked like every other field.
+  // With a voucher, Bar/Karte is only a question once something is left to pay;
+  // until the prices are in that is not known, so it waits rather than show
+  // and then vanish again.
   const due = prices ? dueOf(shown, storedVerdict(row), prices) : null
-  const tillShown = !voucher || due === null || voucherTillApplies(shown, due)
+  const tillShown = !voucher || (due !== null && voucherTillApplies(shown, due))
   const till: CollectedVia | '' =
     shown.paymentMethod === 'voucher' ? shown.voucherPaymentMethod : shown.paymentMethod
   const error = saver.error(row.id)
+  const failedCells = error !== null ? failed : null
   const action = actionLabel(row)
+  const status = pending ? 'Speichert…' : saved ? 'Gespeichert' : ''
   const flags = voucherFlags(row)
   const flag = flags.join(' ')
 
@@ -160,7 +200,7 @@ export default function OpenCard({
     const fields = fieldsToSave(shown, after, storedVerdict(row), prices)
     if (Object.keys(fields).length === 0) return
     setPicked(after)
-    void saver.save(row.id, fields)
+    void saver.save(row.id, fields).then((answer) => setFailed(answer === null ? cellsOf(fields) : null))
   }
 
   function commitLoad() {
@@ -216,7 +256,7 @@ export default function OpenCard({
   // sits under the same field all the way down. The label is drawn only: the
   // chips and sliders carry it as their accessible name already.
   const cell = (column: string, label: string, control: ReactNode) => (
-    <div className={`open-card-cell ${column}`}>
+    <div className={`open-card-cell ${column}${failedCells?.has(label) ? ' failed' : ''}`}>
       <span className="open-card-label" aria-hidden="true">{label}</span>
       {control}
     </div>
@@ -245,17 +285,22 @@ export default function OpenCard({
                   <WarnIcon size={16} />
                 </span>
               )}
-              <button type="button" className="open-card-name" onClick={() => onSelect(row)}>
+              <button
+                type="button"
+                className="open-card-name"
+                onClick={() => onSelect(row)}
+                aria-describedby={flag ? flagId : undefined}
+              >
                 {name}
               </button>
             </span>
             <span className="open-card-facts">{row.age} J. · {row.weight_kg} kg</span>
             {/* Why the card is marked, in words: hidden behind the sign it was
                 only found by those who already knew to look. */}
-            {flag && <span className="open-card-flag-text">{flags.join(' · ')}</span>}
+            {flag && <span id={flagId} className="open-card-flag-text">{flags.join(' · ')}</span>}
           </div>
         </div>
-        <label className="open-card-cell open-card-load">
+        <label className={`open-card-cell open-card-load${failedCells?.has('Load') ? ' failed' : ''}`}>
           <span className="open-card-label">Load</span>
           <input
             type="number"
@@ -315,19 +360,9 @@ export default function OpenCard({
             title={row.price_override ? 'Abweichender Preis' : undefined}
           >
             {row.price != null ? formatEuro(row.price) : ''}
+            {row.price_override ? <span className="visually-hidden"> (abweichender Preis)</span> : null}
           </span>
         ))}
-        {/* The row's one action, a plain button: nothing on it to drag. Never
-            collects a row whose last change is still on the way. */}
-        <button
-          type="button"
-          className="open-card-action"
-          onClick={() => onCollect(row)}
-          disabled={busy || pending}
-          aria-label={`${name}: ${action}`}
-        >
-          {action}
-        </button>
       </div>
 
       <div className="open-card-bottom">
@@ -401,7 +436,37 @@ export default function OpenCard({
         ))}
       </div>
 
-      {error && <p role="alert" className="error open-card-error">{error}</p>}
+      {/* The row's one action, a plain button: nothing on it to drag. Last in
+          the markup, so Tab reaches it after the payment it books; the grid
+          still sets it top right. Over it, where a label would stand, what the
+          card's saves are doing. Never collects a row whose last change is
+          still on the way. */}
+      <div className="open-card-cell open-card-action-cell">
+        <span className="open-card-status" aria-live="polite">
+          {status === 'Gespeichert' && <CheckIcon size={12} />}
+          {status}
+        </span>
+        <button
+          type="button"
+          className="open-card-action"
+          onClick={() => onCollect(row)}
+          disabled={busy || pending}
+          aria-label={`${name}: ${action}`}
+          aria-describedby={flag ? flagId : undefined}
+        >
+          {action}
+        </button>
+      </div>
+
+      {/* Names the field it was about, which is marked too, and says the old
+          value is back: the card shows the stored row again. */}
+      {error && (
+        <p role="alert" className="error open-card-error">
+          {failedCells && failedCells.size > 0
+            ? `${[...failedCells].join(', ')} nicht gespeichert: ${/[.!?]$/.test(error) ? error : `${error}.`} Der vorige Wert steht wieder da.`
+            : error}
+        </p>
+      )}
     </article>
   )
 }

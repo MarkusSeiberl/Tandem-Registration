@@ -14,6 +14,7 @@ export interface OpenCardsProps {
   onUndo?: (r: Registration) => void          // the receipt's Rückgängig
   onReceiptDone?: (id: number) => void        // the receipt's time is up
   undoBusy?: boolean
+  pricesFailed?: boolean           // the day's prices could not be loaded
   allRows: Registration[]           // the whole day, for crewOfDay
   date: string; prices: Prices | null
   masters: StammdatenItem[]; flyers: StammdatenItem[]
@@ -31,6 +32,7 @@ export interface OpenCardsProps {
 export default function OpenCards({
   rows, allRows, date, prices, masters, flyers, checkedIds, onToggleChecked, onSelect,
   onCollect, onOpenVoucher, saver, busy, receiptIds, onUndo, onReceiptDone, undoBusy = false,
+  pricesFailed = false,
 }: OpenCardsProps) {
   const masterDayIds = useMemo(() => crewOfDay(allRows, 'tandem_master_id'), [allRows])
   const flyerDayIds = useMemo(() => crewOfDay(allRows, 'camera_flyer_id'), [allRows])
@@ -42,6 +44,15 @@ export default function OpenCards({
       <h2 className="open-cards-caption">
         Offen <span className="open-cards-count">{openCount}</span>
       </h2>
+      {/* Every field waits for the day's prices (what is owed decides what a
+          pick saves), so the reason they are greyed out is said once here. */}
+      {prices === null && openCount > 0 && (
+        <p className="open-cards-locked" role="status">
+          {pricesFailed
+            ? 'Die Preise für diesen Tag konnten nicht geladen werden. Bis sie da sind, sind die Felder gesperrt. Ein neuer Versuch folgt mit der nächsten Änderung in der Liste oder beim Neuladen der Seite.'
+            : 'Die Preise für diesen Tag werden geladen. Bis dahin sind die Felder gesperrt.'}
+        </p>
+      )}
       {openCount === 0 && <p className="open-cards-empty">Keine offenen Einträge.</p>}
       {rows.map((row) => row.paid_at != null ? (
         receiptIds?.has(row.id) && onUndo && onReceiptDone ? (

@@ -123,3 +123,23 @@ Picked by the user after the critique (23/40); collecting itself is unchanged:
   (paused while hovered or focused): "Iris Pichler kassiert · 0 € · Gutschein
   asdf" with "Rückgängig", the same uncollect as ↩ in the Kassiert table. A
   failed undo keeps the receipt. Card layout only; the table is unchanged.
+
+## Follow-up: the critique's P2 items (2026-12-20)
+
+- Saving shows: over Kassieren, where a label would stand, "Speichert…" while
+  a card's saves are on the way and "✓ Gespeichert" for 1.5 s after (an
+  aria-live region).
+- A failed save outlines the field it was about in the error colour and says
+  so under the card: "Zahlung nicht gespeichert: <server message>. Der vorige
+  Wert steht wieder da." The mark goes with the next save that goes through.
+- While the day's prices load the fields are locked as before; one line above
+  the cards now says why, or that loading failed and is tried again. A
+  voucher's Zahlung waits for the prices instead of showing and vanishing.
+  Kassieren is not locked meanwhile (collecting stays as it was).
+- Bright light: field borders 3:1 on the card (light #868d99, dark #626d80),
+  the sliders get the same border, the picked segment an ink edge instead of a
+  shadow and a heavier picture.
+- Keyboard and screen reader: Kassieren is last in the markup (the card is a
+  two-column grid that keeps it top right), the chips' hover reasons and the
+  orange flag reason are accessible descriptions, a manual price says so,
+  Delete/Backspace clears Gutschein-Leistung, the checkbox has the green ring.

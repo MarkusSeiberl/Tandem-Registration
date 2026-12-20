@@ -44,15 +44,12 @@
      tone alone (no outline, no shadow). */
   --seg-track: #f1f2f5;
   --seg-thumb: #ffffff;
-  --seg-thumb-shadow: none;
-  /* The picked segment's edge: it, not a shadow, sets it apart in sunlight. */
-  --seg-thumb-line: #5b6270;
+  --seg-thumb-shadow: 0 1px 2px rgba(16, 24, 40, 0.1), 0 0 0 1px rgba(16, 24, 40, 0.05);
   --card-line: #eceef2;
   --card-divider: #f0f1f4;
   --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px rgba(16, 24, 40, 0.03);
-  /* At least 3:1 on the white card, so a field is found in bright light. */
-  --field-line: #868d99;
-  --field-line-hover: #5b6270;
+  --field-line: #e5e7eb;
+  --field-line-hover: #c7cbd4;
   --chip-hover: rgba(16, 24, 40, 0.05);
   --menu-bg: #ffffff;
   --warn-line: rgba(194, 65, 12, 0.45);
@@ -98,14 +95,13 @@
     --placeholder-person: #4a5463;
     --placeholder-hair: #5f6a7a;
     --seg-track: #141922;
-    --seg-thumb: #3d4757;
-    --seg-thumb-shadow: none;
-    --seg-thumb-line: #7d889b;
+    --seg-thumb: #2f3846;
+    --seg-thumb-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
     --card-line: #29313d;
     --card-divider: #262d38;
     --card-shadow: none;
-    --field-line: #626d80;
-    --field-line-hover: #7d889b;
+    --field-line: #323b48;
+    --field-line-hover: #4a5566;
     --chip-hover: rgba(255, 255, 255, 0.065);
     --menu-bg: #222a36;
     --warn-line: rgba(255, 138, 99, 0.55);
@@ -1248,7 +1244,7 @@ col.col-action { width: 140px; }
 .voucher-chip.voucher-chip-add {
   justify-content: center;
   color: var(--text-quiet);
-  border: 1px dashed var(--field-line);
+  border: 1px dashed var(--field-line-hover);
 }
 
 .voucher-chip.voucher-chip-add:hover:not(:disabled) {
@@ -1452,7 +1448,6 @@ col.col-action { width: 140px; }
   height: 40px;
   padding: 3px;
   background: var(--seg-track);
-  border: 1px solid var(--field-line);
   border-radius: 10px;
 }
 
@@ -1464,7 +1459,6 @@ col.col-action { width: 140px; }
   width: calc((100% - 6px) / var(--segments));
   transform: translateX(calc(var(--picked) * 100%));
   background: var(--seg-thumb);
-  border: 1px solid var(--seg-thumb-line);
   border-radius: 8px;
   box-shadow: var(--seg-thumb-shadow);
   transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1490,11 +1484,6 @@ col.col-action { width: 140px; }
    card's one action, so it still means "here". */
 .segmented-option.picked {
   color: var(--text-h);
-}
-
-/* The picked picture drawn heavier, so it reads without its tooltip. */
-.segmented-option.picked svg {
-  stroke-width: 2.25;
 }
 
 .segmented-option:has(input:focus-visible) {

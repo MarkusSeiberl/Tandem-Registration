@@ -136,9 +136,9 @@ Picked by the user after the critique (23/40); collecting itself is unchanged:
   the cards now says why, or that loading failed and is tried again. A
   voucher's Zahlung waits for the prices instead of showing and vanishing.
   Kassieren is not locked meanwhile (collecting stays as it was).
-- Bright light: field borders 3:1 on the card (light #868d99, dark #626d80),
-  the sliders get the same border, the picked segment an ink edge instead of a
-  shadow and a heavier picture.
+- Bright light (darker field borders, a border on the sliders, an edge on
+  the picked segment) was tried and taken back at the user's request: the
+  borders and the picked segment are as before.
 - Keyboard and screen reader: Kassieren is last in the markup (the card is a
   two-column grid that keeps it top right), the chips' hover reasons and the
   orange flag reason are accessible descriptions, a manual price says so,

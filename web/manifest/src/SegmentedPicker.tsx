@@ -4,7 +4,8 @@ import type { CSSProperties, ReactNode } from 'react'
 export interface SegmentOption<T extends string> {
   value: T
   label: string // the tooltip, and the radio's name for screen readers
-  icon: ReactNode
+  // Without an icon the label itself is the segment's face, and no tooltip.
+  icon?: ReactNode
 }
 
 export interface SegmentedPickerProps<T extends string> {
@@ -19,10 +20,10 @@ export interface SegmentedPickerProps<T extends string> {
   onClear?: () => void
 }
 
-// A few choices as one row of icons; the picked one sits on a thumb that
-// slides over to the next pick. Radios underneath, so Tab and the arrow keys
-// work as in any radio group. The text shows only as a tooltip, on hover or
-// keyboard focus.
+// A few choices as one row of icons, or of short words; the picked one sits
+// on a thumb that slides over to the next pick. Radios underneath, so Tab and
+// the arrow keys work as in any radio group. An icon's text shows only as a
+// tooltip, on hover or keyboard focus.
 export default function SegmentedPicker<T extends string>({
   label, value, options, disabled, className, onChange, onClear,
 }: SegmentedPickerProps<T>) {
@@ -56,8 +57,14 @@ export default function SegmentedPicker<T extends string>({
             // A click on the checked radio fires no change, only this.
             onClick={onClear && o.value === value ? onClear : undefined}
           />
-          {o.icon}
-          <span className="segmented-tip" aria-hidden="true">{o.label}</span>
+          {o.icon ? (
+            <>
+              {o.icon}
+              <span className="segmented-tip" aria-hidden="true">{o.label}</span>
+            </>
+          ) : (
+            <span className="segmented-text" aria-hidden="true">{o.label}</span>
+          )}
         </label>
       ))}
     </div>

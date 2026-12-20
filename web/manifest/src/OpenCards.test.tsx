@@ -503,7 +503,7 @@ describe('OpenCards', () => {
       .toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('Leistung, Zahlung and Gutschein-Leistung are icon sliders, the text only as a tooltip', () => {
+  it('Leistung and Gutschein-Leistung are icon sliders with the text as a tooltip, Zahlung is in words', () => {
     renderCards([makeRow({
       extra_booking: 'video', payment_method: 'voucher', voucher_service: 'jump',
       voucher_payment_method: 'cash', price: 100,
@@ -524,13 +524,18 @@ describe('OpenCards', () => {
     expect(pick('Zahlung', 'Bar')).toBeChecked()
     expect(pick('Gutschein-Leistung', 'Sprung')).toBeChecked()
     for (const text of [
-      'nur Sprung', 'Video', 'Video + Foto', 'Bar', 'Karte',
+      'nur Sprung', 'Video', 'Video + Foto',
       'Sprung', 'Sprung+Video', 'Sprung+Video+Foto',
     ]) {
       const tip = within(card()).getByText(text, { selector: '.segmented-tip' })
       expect(tip).toHaveAttribute('aria-hidden', 'true')
       expect(tip.closest('label')?.querySelector('svg')).not.toBeNull()
     }
+    for (const text of ['Bar', 'Karte']) {
+      const word = within(payment).getByText(text, { selector: '.segmented-text' })
+      expect(word.closest('label')?.querySelector('svg')).toBeNull()
+    }
+    expect(payment.querySelector('.segmented-tip')).toBeNull()
   })
 
   it('clicking the picked choice again sends nothing', async () => {
@@ -564,11 +569,14 @@ describe('OpenCards', () => {
       voucher_service: 'jump', voucher_list_service: 'jump_video',
     })])
 
-    const flag = within(card()).getByRole('img', { name: 'Laut Liste: Sprung+Video' })
-    // A drawn warning sign, not the ⚠ character.
-    expect(flag.querySelector('svg')).not.toBeNull()
-    expect(flag).not.toHaveTextContent('⚠')
-    expect(flag).toHaveAttribute('title', 'Laut Liste: Sprung+Video')
+    // The reason in words under the name, beside a drawn warning sign (not
+    // the ⚠ character) that screen readers skip, as the words say it.
+    expect(within(card()).getByText('Laut Liste: Sprung+Video', { selector: '.open-card-flag-text' }))
+      .toBeInTheDocument()
+    const sign = card().querySelector('.voucher-flag')
+    expect(sign?.querySelector('svg')).not.toBeNull()
+    expect(sign).not.toHaveTextContent('⚠')
+    expect(sign).toHaveAttribute('aria-hidden', 'true')
     expect(card()).toHaveClass('voucher-flagged')
   })
 
@@ -580,6 +588,28 @@ describe('OpenCards', () => {
 
     expect(card().querySelector('.voucher-flag')).toBeNull()
     expect(card()).not.toHaveClass('voucher-flagged')
+  })
+
+  it('"kein Zuschlag" reads as the quiet default, unless the weight calls for one', () => {
+    renderCards([
+      makeRow({ id: 1, weight_kg: 70, weight_surcharge: 'none' }),
+      makeRow({ id: 2, first_name: 'Bruno', weight_kg: 95, weight_surcharge: 'none' }),
+      makeRow({ id: 3, first_name: 'Carla', weight_kg: 95, weight_surcharge: 'over_90' }),
+    ])
+    const surcharge = (name: string) =>
+      within(screen.getByRole('article', { name })).getByRole('button', { name: /^Zuschlag:/ }).closest('.chip-select')
+
+    expect(surcharge('Anna Muster')).toHaveClass('is-default')
+    expect(surcharge('Bruno Muster')).toHaveClass('warn')
+    expect(surcharge('Bruno Muster')).not.toHaveClass('is-default')
+    expect(surcharge('Carla Muster')).not.toHaveClass('is-default')
+  })
+
+  it('Kassieren is a plain button with its word', () => {
+    renderCards([makeRow()])
+
+    expect(collectButton()).toHaveTextContent(/^Kassieren$/)
+    expect(collectButton().querySelector('svg')).toBeNull()
   })
 
   it('marks a missing flyer and a surcharge that disagrees with the weight', () => {

@@ -5,7 +5,7 @@ import type {
   WeightSurcharge,
 } from './api'
 import {
-  ArrowIcon, CardIcon, CashIcon, JumpIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
+  JumpIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
 } from './ChoiceIcons'
 import CloseIcon from './CloseIcon'
 import Avatar from './Avatar'
@@ -52,10 +52,11 @@ const BOOKING_CHOICES: SegmentOption<ExtraBooking>[] =
   EXTRA_BOOKINGS.map((b) => ({ ...b, icon: BOOKING_ICONS[b.value] }))
 
 // Where the money goes: the whole bill, or with a voucher whatever it leaves
-// to pay. The voucher itself is the chip in the action column.
+// to pay. In words: the two short ones read faster than any picture of cash.
+// The voucher itself is its own chip.
 const TILL_CHOICES: SegmentOption<CollectedVia>[] = [
-  { value: 'cash', label: paymentLabel('cash'), icon: <CashIcon /> },
-  { value: 'card', label: paymentLabel('card'), icon: <CardIcon /> },
+  { value: 'cash', label: paymentLabel('cash') },
+  { value: 'card', label: paymentLabel('card') },
 ]
 
 // What a voucher covers, drawn like the booking it stands under: Sprung is
@@ -137,7 +138,8 @@ export default function OpenCard({
   const till: CollectedVia | '' =
     shown.paymentMethod === 'voucher' ? shown.voucherPaymentMethod : shown.paymentMethod
   const error = saver.error(row.id)
-  const flag = voucherFlags(row).join(' ')
+  const flags = voucherFlags(row)
+  const flag = flags.join(' ')
 
   // Sends what the change touches, built by the same rules as the detail
   // screen's Speichern.
@@ -226,7 +228,8 @@ export default function OpenCard({
           <div className="open-card-who">
             <span className="open-card-name-line">
               {flag && (
-                <span className="voucher-flag open-card-flag" role="img" title={flag} aria-label={flag}>
+                // The reason is written under the name, so the sign is drawn only.
+                <span className="voucher-flag open-card-flag" aria-hidden="true">
                   <WarnIcon size={16} />
                 </span>
               )}
@@ -235,6 +238,9 @@ export default function OpenCard({
               </button>
             </span>
             <span className="open-card-facts">{row.age} J. · {row.weight_kg} kg</span>
+            {/* Why the card is marked, in words: hidden behind the sign it was
+                only found by those who already knew to look. */}
+            {flag && <span className="open-card-flag-text">{flags.join(' · ')}</span>}
           </div>
         </div>
         <label className="open-card-cell open-card-load">
@@ -279,7 +285,7 @@ export default function OpenCard({
         ))}
         {cell('open-card-surcharge', 'Zuschlag', (
           <ChipSelect
-            className={surchargeDeviates ? 'warn' : undefined}
+            className={surchargeDeviates ? 'warn' : shown.weightSurcharge === 'none' ? 'is-default' : undefined}
             title={surchargeDeviates ? surchargeHint(row.weight_kg, surchargeFromWeight) : undefined}
             label="Zuschlag"
             value={shown.weightSurcharge}
@@ -298,8 +304,8 @@ export default function OpenCard({
             {row.price != null ? formatEuro(row.price) : ''}
           </span>
         ))}
-        {/* The row's one action, as a pill with its knob. Never collects a row
-            whose last change is still on the way. */}
+        {/* The row's one action, a plain button: nothing on it to drag. Never
+            collects a row whose last change is still on the way. */}
         <button
           type="button"
           className="open-card-action"
@@ -307,10 +313,7 @@ export default function OpenCard({
           disabled={busy || pending}
           aria-label={`${name} kassieren`}
         >
-          <span className="open-card-action-label">Kassieren</span>
-          <span className="open-card-action-knob" aria-hidden="true">
-            <ArrowIcon />
-          </span>
+          Kassieren
         </button>
       </div>
 

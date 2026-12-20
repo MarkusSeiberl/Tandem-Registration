@@ -90,3 +90,20 @@ stood before the voucher was added:
   save sends it only when a payment is taken away; the detail screen's save is
   unchanged.
 - The struck-through state, its undo button and its style are gone.
+
+## Follow-up: taste review of the reference cards
+
+Picked by the user from the review's list (layout, labels, shadows, divider and
+the guest avatar stay as in the reference):
+
+- Zahlung in words, "Bar" and "Karte", instead of icons: the segments take an
+  option without an icon as text, without a tooltip.
+- "kein Zuschlag" reads as the quiet default (regular weight, quiet colour)
+  unless the weight calls for a surcharge, where the warning wins. The price
+  is set at 20px.
+- A flagged card says why: the reason under the age and weight, in the warning
+  colour, at most two lines. The orange border stays, the tint is gone, and the
+  sign beside the name is drawn only, as the words say it.
+- Kassieren is a plain button the shape of the boxes (radius 10): the knob and
+  its nudging arrow suggested it could be dragged, which it cannot. A tint of
+  the accent at rest, full accent on hover.

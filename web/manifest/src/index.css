@@ -53,9 +53,7 @@
   --chip-hover: rgba(16, 24, 40, 0.05);
   --menu-bg: #ffffff;
   --warn-line: rgba(194, 65, 12, 0.45);
-  --row-warn-quiet: rgba(255, 106, 61, 0.05);
   --action-track: color-mix(in srgb, var(--accent) 12%, #ffffff);
-  --action-track-hover: color-mix(in srgb, var(--accent) 20%, #ffffff);
   --avatar-tint: 85% 93%;
   --avatar-ink: 55% 30%;
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -107,9 +105,7 @@
     --chip-hover: rgba(255, 255, 255, 0.065);
     --menu-bg: #222a36;
     --warn-line: rgba(255, 138, 99, 0.55);
-    --row-warn-quiet: rgba(255, 106, 61, 0.07);
     --action-track: color-mix(in srgb, var(--accent) 16%, #1b212c);
-    --action-track-hover: color-mix(in srgb, var(--accent) 26%, #1b212c);
     --avatar-tint: 32% 27%;
     --avatar-ink: 70% 82%;
   }
@@ -841,10 +837,11 @@ col.col-action { width: 140px; }
   transition: border-color 200ms ease-out;
 }
 
-/* A flagged voucher: the border and a light tint say it. .voucher-flagged
-   above sets the table's tint, but .open-card comes later. */
+/* A flagged voucher: the border says it, the reason is written under the
+   name. No tint: .voucher-flagged above tints the table's rows, and the card
+   comes later so its own ground stays. */
 .open-card.voucher-flagged {
-  background: var(--row-warn-quiet);
+  background: var(--panel-bg);
   border-color: var(--warn-line);
 }
 
@@ -909,7 +906,7 @@ col.col-action { width: 140px; }
   align-items: center;
   gap: 12px;
   min-width: 0;
-  height: 40px;
+  min-height: 40px;
 }
 
 .open-card-who {
@@ -966,6 +963,19 @@ col.col-action { width: 140px; }
   white-space: nowrap;
 }
 
+/* Why the card is marked, at most two lines; the guest cell grows upward
+   into the labels' row, so the card keeps its height. */
+.open-card-flag-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--warn-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 /* Scoped under .open-card so it outranks the global .field input. */
 .open-card .open-card-load input {
   width: 100%;
@@ -1005,7 +1015,7 @@ col.col-action { width: 140px; }
 
 .open-card-price {
   display: block;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 40px;
@@ -1019,59 +1029,32 @@ col.col-action { width: 140px; }
   cursor: help;
 }
 
-/* Kassieren as a pill with its knob, the row's one action: a tint of the
-   accent, the knob in full accent with an arrow that nudges now and then. */
+/* Kassieren, the row's one action: a plain button the shape of the boxes
+   beside it, nothing on it that looks as if it could be dragged. A tint of
+   the accent, so eight of them down the page do not shout; full accent on
+   hover. */
 .open-card-action {
-  position: relative;
   width: 148px;
   height: 40px;
-  padding: 0;
+  padding: 0 12px;
   font: inherit;
-  background: var(--action-track);
-  border: 0;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 250ms ease-out;
-}
-
-.open-card-action-label {
-  display: block;
-  padding: 0 12px 0 40px;
   font-size: 14px;
   font-weight: 600;
-  text-align: center;
   color: var(--accent);
-}
-
-.open-card-action-knob {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  color: var(--accent-contrast);
-  background: var(--accent);
-  border-radius: 50%;
-  transition: transform 300ms cubic-bezier(0.65, 0, 0.35, 1);
-}
-
-.open-card-action-knob svg {
-  animation: action-nudge 2.4s ease-in-out infinite;
+  background: var(--action-track);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out, transform 100ms ease-out;
 }
 
 .open-card-action:hover:not(:disabled) {
-  background: var(--action-track-hover);
+  color: var(--accent-contrast);
+  background: var(--accent);
 }
 
-.open-card-action:hover:not(:disabled) .open-card-action-knob {
-  transform: translateX(4px);
-}
-
-.open-card-action:hover .open-card-action-knob svg {
-  animation: none;
+.open-card-action:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .open-card-action:focus-visible {
@@ -1084,14 +1067,6 @@ col.col-action { width: 140px; }
   cursor: not-allowed;
 }
 
-.open-card-action:disabled .open-card-action-knob svg {
-  animation: none;
-}
-
-@keyframes action-nudge {
-  0%, 60%, 100% { transform: translateX(0); }
-  75% { transform: translateX(3px); }
-}
 
 /* The voucher: its number in a box that opens the dialog, with × to remove
    it. "+ Gutschein" where there is none is a dashed box: an offer, quieter
@@ -1238,6 +1213,13 @@ col.col-action { width: 140px; }
 }
 
 .chip.is-empty {
+  color: var(--text-quiet);
+  font-weight: 400;
+}
+
+/* A value that is the default (kein Zuschlag): there, but nothing to read
+   into, so it steps back behind the values somebody picked. */
+.chip-select.is-default .chip {
   color: var(--text-quiet);
   font-weight: 400;
 }
@@ -1438,6 +1420,16 @@ col.col-action { width: 140px; }
   transition: opacity 80ms ease-out;
 }
 
+/* A segment in words (Zahlung): the same size as the boxes' text. */
+.segmented-text {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.segmented-option.picked .segmented-text {
+  font-weight: 600;
+}
+
 .segmented-option:hover .segmented-tip,
 .segmented-option:has(input:focus-visible) .segmented-tip {
   opacity: 1;
@@ -1446,15 +1438,14 @@ col.col-action { width: 140px; }
 @media (prefers-reduced-motion: reduce) {
   .open-card,
   .open-card-action,
-  .open-card-action-knob,
   .chip,
   .segmented-thumb,
   .segmented-tip {
     transition: none;
   }
 
-  .open-card-action-knob svg {
-    animation: none;
+  .open-card-action:active:not(:disabled) {
+    transform: none;
   }
 }
 

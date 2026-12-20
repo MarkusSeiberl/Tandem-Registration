@@ -23,30 +23,6 @@ function Glyph({ width = 24, children }: { width?: number; children: ReactNode }
   )
 }
 
-// Bar: a banknote with a small stack of coins.
-export function CashIcon() {
-  return (
-    <Glyph>
-      <rect x="1.5" y="3.5" width="14" height="8" rx="1.5" />
-      <circle cx="8.5" cy="7.5" r="1.75" />
-      <ellipse cx="17.5" cy="15.5" rx="4.5" ry="1.75" />
-      <path d="M13 15.5v3c0 .97 2 1.75 4.5 1.75s4.5-.78 4.5-1.75v-3" />
-      <path d="M13 17c0 .97 2 1.75 4.5 1.75S22 17.97 22 17" />
-    </Glyph>
-  )
-}
-
-// Karte: a card with its magnetic stripe.
-export function CardIcon() {
-  return (
-    <Glyph>
-      <rect x="2.5" y="5" width="19" height="14" rx="2" />
-      <path d="M2.5 9.5h19" />
-      <path d="M6 15h4" />
-    </Glyph>
-  )
-}
-
 // Gutschein: a gift card with ribbon and bow (the usual "redeem" picture).
 export function VoucherIcon() {
   return (
@@ -68,17 +44,6 @@ export function JumpIcon() {
       <path d="M3 10l9 7 9-7" />
       <circle cx="12" cy="19.5" r="1.5" fill="currentColor" />
     </Glyph>
-  )
-}
-
-// An arrow to the right: the knob of the Kassieren pill.
-export function ArrowIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12h14" />
-      <path d="m13 6 6 6-6 6" />
-    </svg>
   )
 }
 

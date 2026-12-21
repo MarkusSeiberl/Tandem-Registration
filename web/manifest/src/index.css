@@ -52,7 +52,7 @@
   --field-line-hover: #c7cbd4;
   /* The open cards as flight tickets: navy ink, underlined fields, a stub. */
   --ticket-display: 'Barlow Condensed', var(--sans);
-  --ticket-text: 'Barlow', var(--sans);
+  --ticket-text: var(--sans);
   --ticket-ink: #13233a;
   --ticket-quiet: #5a6b80;
   --ticket-line: #cbd5de;
@@ -68,7 +68,9 @@
   --action-track: color-mix(in srgb, var(--accent) 12%, #ffffff);
   --avatar-tint: 85% 93%;
   --avatar-ink: 55% 30%;
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Barlow throughout the manifest, bundled in main.tsx; the system face
+     only until it has loaded. */
+  --sans: 'Barlow', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
   font: 16px/150% var(--sans);
@@ -138,6 +140,15 @@
 
 body {
   margin: 0;
+}
+
+/* Form controls take the page's face too; the browser would draw them in
+   its own. Size and weight stay as each rule sets them. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 #root {

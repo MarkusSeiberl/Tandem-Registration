@@ -174,3 +174,14 @@ saves and behaves as before.
   as an outlined pill, filled on hover. The reference's sliding knob is not
   taken over (the user rejected a knob earlier). No Load stepper, no
   "Passagier · Tandem" line, no guest avatar; crew chips keep their initials.
+
+## Follow-up: Barlow for the whole manifest app (2026-12-21)
+
+- The tickets' Barlow became the manifest app's text face (--sans) on every
+  screen: Übersicht, Manifest, Gast-Detail, Statistik, Tarife, Crew,
+  Einstellungen, Update and the dialogs. Barlow Condensed stays for the
+  tickets' large figures; the monospaced amounts stay monospaced.
+- Bundled weights: Barlow 400, 500, 600, 700 and 400 italic (rich text),
+  Barlow Condensed 600 and 700; Latin only.
+- Form controls inherit the face (font-family only).
+- The guest app (web/guest) and the photo app (web/foto) keep their faces.

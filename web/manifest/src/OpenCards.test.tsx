@@ -153,7 +153,7 @@ describe('OpenCards', () => {
     const user = userEvent.setup()
     renderCards([makeRow({ extra_booking: 'video', camera_flyer_id: 3 })])
 
-    await user.click(pick('Leistung', 'nur Sprung'))
+    await user.click(pick('Leistung', 'Sprung'))
 
     expect(patch).toHaveBeenCalledWith(1, { extra_booking: 'none', camera_flyer_id: null })
     await waitFor(() => expect(collectButton()).toBeEnabled())
@@ -177,7 +177,7 @@ describe('OpenCards', () => {
     const row = makeRow()
     renderCards([row])
 
-    await user.click(pick('Leistung', 'Video'))
+    await user.click(pick('Leistung', 'Sprung+Video'))
     await choose(user, 'Kamera', 'Maier')
 
     expect(patch).toHaveBeenCalledTimes(1)
@@ -534,18 +534,21 @@ describe('OpenCards', () => {
     expect(within(service).getAllByRole('radio').map((r) => r.getAttribute('value')))
       .toEqual(['jump', 'jump_video', 'jump_video_photo'])
 
-    expect(pick('Leistung', 'Video')).toBeChecked()
-    expect(pick('Leistung', 'nur Sprung')).not.toBeChecked()
+    expect(pick('Leistung', 'Sprung+Video')).toBeChecked()
+    expect(pick('Leistung', 'Sprung')).not.toBeChecked()
     expect(pick('Zahlung', 'Bar')).toBeChecked()
     expect(pick('Gutschein-Leistung', 'Sprung')).toBeChecked()
-    for (const text of [
-      'nur Sprung', 'Video', 'Video + Foto',
-      'Sprung', 'Sprung+Video', 'Sprung+Video+Foto',
-    ]) {
-      const tip = within(card()).getByText(text, { selector: '.segmented-tip' })
-      expect(tip).toHaveAttribute('aria-hidden', 'true')
-      expect(tip.closest('label')?.querySelector('svg')).not.toBeNull()
+    // Leistung is worded as Gutschein-Leistung beside it.
+    for (const group of [booking, service]) {
+      for (const text of ['Sprung', 'Sprung+Video', 'Sprung+Video+Foto']) {
+        const tip = within(group).getByText(text, { selector: '.segmented-tip' })
+        expect(tip).toHaveAttribute('aria-hidden', 'true')
+        expect(tip.closest('label')?.querySelector('svg')).not.toBeNull()
+      }
     }
+    // The pick in words beside the pills, the same words in both rows.
+    const words = [...card().querySelectorAll('.open-card-current')].map((w) => w.textContent)
+    expect(words).toEqual(['Sprung+Video', 'Sprung'])
     for (const text of ['Bar', 'Karte']) {
       const word = within(payment).getByText(text, { selector: '.segmented-text' })
       expect(word.closest('label')?.querySelector('svg')).toBeNull()
@@ -558,7 +561,7 @@ describe('OpenCards', () => {
     renderCards([makeRow({ extra_booking: 'none', payment_method: 'cash' })])
 
     await user.click(pick('Zahlung', 'Bar'))
-    await user.click(pick('Leistung', 'nur Sprung'))
+    await user.click(pick('Leistung', 'Sprung'))
 
     expect(patch).not.toHaveBeenCalled()
   })
@@ -600,7 +603,7 @@ describe('OpenCards', () => {
     const row = makeRow()
     renderCards([row])
 
-    await user.click(pick('Leistung', 'Video'))
+    await user.click(pick('Leistung', 'Sprung+Video'))
     const status = card().querySelector('.open-card-status')
     expect(status).toHaveAttribute('aria-live', 'polite')
     expect(status).toHaveTextContent('Speichert…')

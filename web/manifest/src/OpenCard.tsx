@@ -45,12 +45,21 @@ export interface OpenCardProps {
   busy: boolean
 }
 
-// The icon sliders' choices: the labels' texts, each with its picture.
+// The service pills' choices, each with its picture. Leistung is worded as
+// Gutschein-Leistung beside it (Sprung, Sprung+Video, Sprung+Video+Foto), so
+// what is booked and what the voucher covers read alike; the detail screen,
+// the table and the export keep the booking's own words.
 const BOOKING_ICONS: Record<ExtraBooking, ReactNode> = {
   none: <JumpIcon />, video: <VideoIcon />, video_photo: <VideoPhotoIcon />,
 }
-const BOOKING_CHOICES: SegmentOption<ExtraBooking>[] =
-  EXTRA_BOOKINGS.map((b) => ({ ...b, icon: BOOKING_ICONS[b.value] }))
+const BOOKING_AS_SERVICE: Record<ExtraBooking, VoucherService> = {
+  none: 'jump', video: 'jump_video', video_photo: 'jump_video_photo',
+}
+const BOOKING_CHOICES: SegmentOption<ExtraBooking>[] = EXTRA_BOOKINGS.map((b) => ({
+  value: b.value,
+  label: voucherServiceLabel(BOOKING_AS_SERVICE[b.value]),
+  icon: BOOKING_ICONS[b.value],
+}))
 
 // Where the money goes: the whole bill, or with a voucher whatever it leaves
 // to pay. In words: the two short ones read faster than any picture of cash.

@@ -107,7 +107,7 @@ describe('Detail', () => {
     vi.mocked(api.flyers).mockResolvedValue([{ id: 7, name: 'Peter' }])
     // The screen prices from the day the jump belongs to, not from the settings.
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: PRICES, payouts: PAYOUTS, frozen: true,
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     })
     vi.mocked(api.patch).mockImplementation(async (_id, fields) =>
@@ -1006,7 +1006,7 @@ describe('Detail', () => {
       vi.mocked(api.dayTables).mockResolvedValue({
         prices: { ...PRICES, jump: 250, video: 80 },
         payouts: PAYOUTS,
-        frozen: true,
+        frozen: true, voucherTopupFree: 'never' as const,
         current: { prices: PRICES, payouts: PAYOUTS },
       })
     })
@@ -1064,7 +1064,7 @@ describe('Detail — money state and safeguards', () => {
     vi.mocked(api.masters).mockResolvedValue([])
     vi.mocked(api.flyers).mockResolvedValue([{ id: 7, name: 'Peter' }])
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: PRICES, payouts: PAYOUTS, frozen: true,
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     })
     vi.mocked(api.patch).mockImplementation(async (_id, fields) =>

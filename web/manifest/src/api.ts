@@ -391,6 +391,8 @@ export interface DayTables {
   /** False for a day nobody has registered on yet — it is quoted, not settled. */
   frozen: boolean
   current: { prices: Prices; payouts: Payouts }
+  /** The current top-up rule; not frozen with the day. */
+  voucherTopupFree: TopupFree
 }
 
 export async function dayTables(date: string): Promise<DayTables> {

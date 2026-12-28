@@ -143,3 +143,50 @@ test('the date and the exemption are never taken from a client', async () => {
   expect(saved.price).toBe(25)
   await app.close()
 })
+
+async function putSetting(app: App, voucherTopupFree: TopupFree) {
+  const res = await app.inject({ method: 'PUT', url: '/api/settings', payload: { voucherTopupFree } })
+  expect(res.statusCode).toBe(200)
+}
+
+test('saving the setting reprices the open rows at once', async () => {
+  const { app } = await setup('never')
+  const id = await register(app, THIS_YEAR)
+  await load(app, id)
+  expect((await patch(app, id, withTopup)).price).toBe(25)
+
+  await putSetting(app, 'this_year')
+  const exempt = await load(app, id)
+  expect(exempt.voucher_topup_exempt).toBe(1)
+  expect(exempt.price).toBe(0)
+
+  await putSetting(app, 'never')
+  const charged = await load(app, id)
+  expect(charged.voucher_topup_exempt).toBe(0)
+  expect(charged.price).toBe(25)
+  await app.close()
+})
+
+test('saving the setting leaves collected rows and manual prices alone', async () => {
+  const { app } = await setup('never')
+  const collected = await register(app, THIS_YEAR)
+  const manual = await register(app, THIS_YEAR)
+  await load(app, collected)
+  await patch(app, collected, withTopup)
+  await patch(app, collected, { paid: true })
+  await patch(app, manual, { ...withTopup, price: 99 })
+
+  await putSetting(app, 'always')
+  const get = (id: number) => load(app, id)
+  expect((await get(collected)).price).toBe(25)
+  expect((await get(collected)).voucher_topup_exempt).toBe(0)
+  expect((await get(manual)).price).toBe(99)
+  await app.close()
+})
+
+test('the day tables tell the manifest the current setting', async () => {
+  const { app } = await setup('two_years')
+  const res = await app.inject({ method: 'GET', url: `/api/day-tables/${today()}` })
+  expect(res.json().voucherTopupFree).toBe('two_years')
+  await app.close()
+})

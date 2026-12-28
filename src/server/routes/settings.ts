@@ -49,7 +49,10 @@ const AMOUNT_BLOCKS = [
 export function registerSettingsRoutes(
   app: FastifyInstance,
   cfgRef: { current: Config },
-  persist?: (c: Config) => void
+  persist?: (c: Config) => void,
+  // Told after every successful save, with the config before and after it, so
+  // what depends on a setting (the open rows' top-up exemption) can follow.
+  onSettingsChanged?: (before: Config, after: Config) => void
 ) {
   app.get('/api/settings', async (req) => publicConfig(cfgRef.current, req))
   app.put('/api/settings', async (req, reply) => {
@@ -107,8 +110,10 @@ export function registerSettingsRoutes(
         ? { ...cfgRef.current[block.field], ...pick(body[block.field], block.keys) } as any
         : cfgRef.current[block.field] as any
     }
+    const before = cfgRef.current
     cfgRef.current = { ...cfgRef.current, ...body, ...merged, mail }
     persist?.(cfgRef.current)
+    onSettingsChanged?.(before, cfgRef.current)
     return publicConfig(cfgRef.current, req)
   })
 }

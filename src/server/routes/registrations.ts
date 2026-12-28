@@ -189,6 +189,9 @@ export function registerRegistrationRoutes(
       // a difference that does not exist yet.
       frozen: dayIsFrozen(db, date),
       current: { prices: cfgRef.current.prices, payouts: cfgRef.current.payouts },
+      // Not frozen with the day: a changed top-up rule applies to open rows at
+      // once. The manifest needs it to judge a voucher it has just checked.
+      voucherTopupFree: cfgRef.current.voucherTopupFree,
     }
   })
 

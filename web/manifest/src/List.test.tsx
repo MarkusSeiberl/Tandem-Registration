@@ -102,7 +102,7 @@ describe('List', () => {
     vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
     // A day running on exactly what the settings say: nothing to warn about.
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: PRICES, payouts: PAYOUTS, frozen: true,
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     })
     vi.mocked(api.dayManager).mockResolvedValue({ name: '' })
@@ -461,7 +461,7 @@ describe('List', () => {
     const olderDay = {
       prices: { ...PRICES, jump: 250 },
       payouts: PAYOUTS,
-      frozen: true,
+      frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     }
 
@@ -471,7 +471,7 @@ describe('List', () => {
       // The server moves the day; from then on it answers that the two agree.
       vi.mocked(api.repriceDay).mockImplementation(async () => {
         vi.mocked(api.dayTables).mockResolvedValue({
-          prices: PRICES, payouts: PAYOUTS, frozen: true,
+          prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
           current: { prices: PRICES, payouts: PAYOUTS },
         })
         return { updated: 1 }
@@ -673,7 +673,7 @@ describe('List', () => {
       vi.mocked(api.masters).mockResolvedValue([])
       vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
       vi.mocked(api.dayTables).mockResolvedValue({
-        prices: PRICES, payouts: PAYOUTS, frozen: true,
+        prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
         current: { prices: PRICES, payouts: PAYOUTS },
       })
       vi.mocked(api.dayManager).mockResolvedValue({ name: '' })
@@ -1080,7 +1080,7 @@ describe('List', () => {
       vi.mocked(api.masters).mockResolvedValue([])
       vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
       vi.mocked(api.dayTables).mockResolvedValue({
-        prices: PRICES, payouts: PAYOUTS, frozen: true,
+        prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
         current: { prices: PRICES, payouts: PAYOUTS },
       })
       vi.mocked(api.dayManager).mockResolvedValue({ name: '' })

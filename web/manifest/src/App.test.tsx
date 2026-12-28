@@ -83,7 +83,7 @@ beforeEach(() => {
   vi.mocked(api.flyers).mockResolvedValue([])
   vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
   vi.mocked(api.dayTables).mockResolvedValue({
-    prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false,
+    prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false, voucherTopupFree: 'never' as const,
     current: { prices: SETTINGS.prices, payouts: SETTINGS.payouts },
   })
   vi.mocked(api.shutdownAllowed).mockResolvedValue({ allowed: true })
@@ -151,7 +151,7 @@ describe('unsaved detail', () => {
     const user = userEvent.setup()
     vi.mocked(api.list).mockResolvedValue([registration()])
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false,
+      prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false, voucherTopupFree: 'never' as const,
       current: { prices: SETTINGS.prices, payouts: SETTINGS.payouts },
     })
     await renderOnManifest()

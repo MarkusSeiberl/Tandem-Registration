@@ -94,6 +94,23 @@ function reprice(db: Database, cfg: Config, id: number): number | null {
 }
 
 /**
+ * Resolves the top-up exemption of every open row again and reprices it,
+ * after the setting it is resolved from has changed. Collected rows and
+ * manual prices are left alone, as `reprice` and `syncTopupExempt` always do.
+ * Returns how many rows changed their exemption.
+ */
+export function resolveOpenRows(db: Database, cfg: Config): number {
+  const open = db.prepare('SELECT id, voucher_topup_exempt FROM registrations WHERE paid_at IS NULL')
+    .all() as { id: number; voucher_topup_exempt: number | null }[]
+  let changed = 0
+  for (const row of open) {
+    if (syncTopupExempt(db, cfg, row.id) !== row.voucher_topup_exempt) changed++
+    reprice(db, cfg, row.id)
+  }
+  return changed
+}
+
+/**
  * Re-checks the rows whose verdict can still change and returns every row with
  * the verdict the list should show.
  *

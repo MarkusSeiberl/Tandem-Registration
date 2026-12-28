@@ -8,10 +8,6 @@ item once it exists, and tick the item when it is merged.
 
 ## Open
 
-- [ ] **Faster manifest list** – make the manifest page quicker to use: choose
-  tandem and video directly in the list row; payment possibly in a dialog
-  instead of the current flow. –
-  spec `docs/superpowers/specs/2026-12-17-manifest-liste-direkt-bearbeiten-design.md`
 - [ ] **Manifest for solo jumpers** *(large – break down into smaller items
   before starting)*
 - [ ] **Voucher price difference: one year without it** – a voucher bought
@@ -31,6 +27,8 @@ item once it exists, and tick the item when it is merged.
 
 ## Done
 
+- [x] Faster manifest list: edit open tandems directly on cards (2026-12) –
+  spec `docs/superpowers/specs/2026-12-17-manifest-liste-direkt-bearbeiten-design.md`
 - [x] Guest photo on the Urkunde, taken on a club phone (2026-12) –
   spec `docs/superpowers/specs/2026-12-08-gast-foto-urkunde-design.md`
 - [x] Email the camera flyers their guests at day close (2026-12) –

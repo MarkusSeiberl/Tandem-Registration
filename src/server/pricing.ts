@@ -146,3 +146,18 @@ export function collectedVia(
   const method = row.payment_method === 'voucher' ? row.voucher_payment_method : row.payment_method
   return method === 'cash' || method === 'card' ? method : null
 }
+
+// Rank of the service levels, used to keep the flown service at least as high as
+// what the voucher already covers. Mirror of the client's pricing.ts.
+const SERVICE_RANK: Record<ExtraBooking, number> = { none: 0, video: 1, video_photo: 2 }
+
+// The service a voucher already entitles the guest to.
+export function serviceOfVoucher(service: VoucherService | null | undefined): ExtraBooking {
+  if (service === 'jump_video') return 'video'
+  if (service === 'jump_video_photo') return 'video_photo'
+  return 'none'
+}
+
+export function atLeast(booking: ExtraBooking, minimum: ExtraBooking): ExtraBooking {
+  return SERVICE_RANK[booking] >= SERVICE_RANK[minimum] ? booking : minimum
+}

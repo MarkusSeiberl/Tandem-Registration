@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  dayManager, dayTables, list, masters as fetchMasters, patch, pendingRedemptions,
-  remove, repriceDay, saveDayManager,
+  dayManager, dayTables, flyers as fetchFlyers, getSettings, list, masters as fetchMasters, patch,
+  pendingRedemptions, remove, repriceDay, saveDayManager,
 } from './api'
-import type { CollectedVia, DayTables, ManifestPatch, Registration } from './api'
+import type {
+  CollectedVia, DayTables, ManifestLayout, ManifestPatch, Registration, StammdatenItem,
+} from './api'
 import { useEvents } from './useEvents'
 import { extraBookingLabel, paymentLabel, weightSurchargeLabel } from './labels'
 import { collectedVia, formatEuro } from './pricing'
@@ -12,6 +14,9 @@ import { voucherWarningText } from './voucher'
 import CollectDialog from './CollectDialog'
 import DayCloseDialog from './dayClose/DayCloseDialog'
 import SelectionBar from './SelectionBar'
+import OpenCards from './OpenCards'
+import VoucherDialog from './VoucherDialog'
+import { useRowSaver } from './useRowSaver'
 
 export interface ListProps {
   onSelect: (registration: Registration) => void
@@ -193,12 +198,36 @@ function RegistrationTable({
 
 export default function List({ onSelect, date, onDateChange }: ListProps) {
   const [rows, setRows] = useState<Registration[]>([])
-  const [masterNames, setMasterNames] = useState<Map<number, string>>(new Map())
+  const [masterList, setMasterList] = useState<StammdatenItem[]>([])
+  const [flyerList, setFlyerList] = useState<StammdatenItem[]>([])
+  const masterNames = useMemo(() => new Map(masterList.map((m) => [m.id, m.name])), [masterList])
+  // Read once per visit: the setting is changed on Einstellungen, which this
+  // screen is left for anyway.
+  const [layout, setLayout] = useState<ManifestLayout>('table')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [collecting, setCollecting] = useState(false)
+  // Cards collected without the dialog, still shown as a receipt in their
+  // place (card layout only).
+  const [receiptIds, setReceiptIds] = useState<Set<number>>(() => new Set())
+  const dropReceipt = useCallback((id: number) => {
+    setReceiptIds((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
+  }, [])
   // The Tagesabschluss dialog stands over the list while this is true.
   const [closingOpen, setClosingOpen] = useState(false)
+  // The row whose voucher dialog stands over the cards; null while it is closed.
+  const [voucherRowId, setVoucherRowId] = useState<number | null>(null)
+  // Opened from + Gutschein: the row is not a voucher until a number is
+  // entered, so not paying by one is no reason to close the dialog.
+  const [voucherAdding, setVoucherAdding] = useState(false)
+  // One saver for the cards and the voucher dialog: it keeps each row's saves
+  // in order, whichever of the two sent them.
+  const saver = useRowSaver((updated) => setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r))))
   const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set())
   // What the open dialog is about to collect: the checked rows ('selection'),
   // or the single row whose Kassieren button was pressed (its id). null while
@@ -211,6 +240,7 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   // What this day runs on. The list is the screen that shows a day, so the day's
   // prices — and the one action that changes them — belong here.
   const [day, setDay] = useState<DayTables | null>(null)
+  const [dayFailed, setDayFailed] = useState(false)
   const [repricing, setRepricing] = useState(false)
   // Who was on duty as Betriebsleiter. A fact of the day, so it is loaded with
   // the day and written back against that date; the export reads it from there.
@@ -253,10 +283,15 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   // refetched after every refresh so it reflects a reprice straight away. The
   useEffect(() => {
     setDay(null)
+    setDayFailed(false)
   }, [date])
 
+  // A failure is kept so the cards can say why their fields stay locked; the
+  // next refresh tries again.
   useEffect(() => {
-    dayTables(date).then(setDay).catch(() => {})
+    dayTables(date)
+      .then((d) => { setDay(d); setDayFailed(false) })
+      .catch(() => setDayFailed(true))
   }, [date, rows])
 
   // The name belongs to the date, so switching days swaps it. `stale` guards
@@ -282,10 +317,21 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
 
   useEffect(() => {
     fetchMasters()
-      .then((items) => setMasterNames(new Map(items.map((m) => [m.id, m.name]))))
+      .then(setMasterList)
       .catch(() => {
         // Tandemmaster-Namen sind nur eine Anzeige-Ergänzung; ein Fehler hier
         // soll die Liste selbst nicht blockieren.
+      })
+    fetchFlyers()
+      .then(setFlyerList)
+      .catch(() => {
+        // Only the cards' Kamera dropdown needs them; it stays empty.
+      })
+    getSettings()
+      .then((s) => setLayout(s.manifestLayout === 'cards' ? 'cards' : 'table'))
+      .catch(() => {
+        // Unreadable settings keep the read-only table, the layout every
+        // manifest knows.
       })
   }, [])
 
@@ -338,10 +384,24 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
   // the collected one is the archive of the day.
   const openRows = sortedRows.filter((r) => r.paid_at == null)
   const paidRows = sortedRows.filter((r) => r.paid_at != null)
+  const cardRows = sortedRows.filter((r) => r.paid_at == null || receiptIds.has(r.id))
   // The bulk action works on the checked rows that are still open. Checked rows
   // in the collected table stay untouched — the dialog says so rather than
   // passing over them in silence.
   const selectedOpenRows = openRows.filter((r) => checkedIds.has(r.id))
+  // Never collect a row whose last change from a card is still on the way.
+  const selectionSaving = selectedOpenRows.some((r) => saver.pending(r.id))
+  // Read out of the open rows on every render, so the dialog shows each save.
+  // It closes once the row is collected (here or on another tablet), or once it
+  // no longer pays by voucher with nothing on the way that would change that,
+  // unless it was opened to add a voucher that has no number yet.
+  const voucherRow = openRows.find((r) => r.id === voucherRowId)
+  const voucherDialogRow =
+    voucherRow && (voucherRow.payment_method === 'voucher' || saver.pending(voucherRow.id) || voucherAdding)
+      ? voucherRow
+      : undefined
+  if (voucherAdding && voucherRow?.payment_method === 'voucher') setVoucherAdding(false)
+  if (voucherRowId !== null && voucherDialogRow === undefined) setVoucherRowId(null)
   const selectedPaidCount = paidRows.filter((r) => checkedIds.has(r.id)).length
   // A row's own Kassieren is the same action on one row: same dialog, same
   // write rule, so a single tandem's Zahlungsart is asked for instead of
@@ -373,14 +433,17 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
     setCheckedIds(new Set())
   }
 
-  async function handleSetPaid(row: Registration, paid: boolean) {
+  // Answers whether the change went through, for the receipt's Rückgängig.
+  async function handleSetPaid(row: Registration, paid: boolean): Promise<boolean> {
     setPendingId(row.id)
     setError(null)
     try {
       const updated = await patch(row.id, { paid })
       setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Speichern fehlgeschlagen')
+      return false
     } finally {
       setPendingId(null)
     }
@@ -504,6 +567,16 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
       return
     }
     clearCollected(target)
+    // A card that just vanished says what it booked, with the way back.
+    if (target !== 'selection' && layout === 'cards') {
+      setReceiptIds((prev) => new Set(prev).add(target))
+    }
+  }
+
+  // The receipt's Rückgängig: the same as ↩ in the Kassiert table. A failed
+  // one keeps the receipt, so the way back stays where the operator is.
+  async function undoFromReceipt(row: Registration) {
+    if (await handleSetPaid(row, false)) dropReceipt(row.id)
   }
 
   async function handleCollectSelected(method: CollectedVia) {
@@ -655,6 +728,17 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
         />
       )}
 
+      {voucherDialogRow && (
+        <VoucherDialog
+          key={voucherDialogRow.id}
+          row={voucherDialogRow}
+          prices={day?.prices ?? null}
+          save={(fields) => saver.save(voucherDialogRow.id, fields)}
+          onClose={() => { setVoucherRowId(null); setVoucherAdding(false) }}
+          error={saver.error(voucherDialogRow.id)}
+        />
+      )}
+
       {closingOpen && (
         <DayCloseDialog
           date={date}
@@ -681,25 +765,51 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
           <SelectionBar
             selectedCount={checkedIds.size}
             openCount={selectedOpenRows.length}
-            busy={collecting || deleting}
+            busy={collecting || deleting || selectionSaving}
             onCollect={() => startCollect('selection')}
             onDelete={() => { void handleDelete() }}
             onClear={handleClearSelection}
           />
-          <RegistrationTable
-            caption={`Offen (${openRows.length})`}
-            rows={openRows}
-            emptyText="Keine offenen Einträge."
-            masterNames={masterNames}
-            checkedIds={checkedIds}
-            onToggleChecked={toggleChecked}
-            onSelect={onSelect}
-            onCollect={(row) => startCollect(row.id)}
-            onSetPaid={handleSetPaid}
-            pendingId={pendingId}
-            busy={collecting || deleting}
-            variant="open"
-          />
+          {layout === 'cards' ? (
+            <OpenCards
+              rows={cardRows}
+              receiptIds={receiptIds}
+              onUndo={(row) => { void undoFromReceipt(row) }}
+              onReceiptDone={dropReceipt}
+              undoBusy={pendingId !== null}
+              pricesFailed={dayFailed}
+              allRows={rows}
+              date={date}
+              prices={day?.prices ?? null}
+              masters={masterList}
+              flyers={flyerList}
+              checkedIds={checkedIds}
+              onToggleChecked={toggleChecked}
+              onSelect={onSelect}
+              onCollect={(row) => startCollect(row.id)}
+              onOpenVoucher={(row) => {
+                setVoucherRowId(row.id)
+                setVoucherAdding(row.payment_method !== 'voucher')
+              }}
+              saver={saver}
+              busy={collecting || deleting}
+            />
+          ) : (
+            <RegistrationTable
+              caption={`Offen (${openRows.length})`}
+              rows={openRows}
+              emptyText="Keine offenen Einträge."
+              masterNames={masterNames}
+              checkedIds={checkedIds}
+              onToggleChecked={toggleChecked}
+              onSelect={onSelect}
+              onCollect={(row) => startCollect(row.id)}
+              onSetPaid={handleSetPaid}
+              pendingId={pendingId}
+              busy={collecting || deleting}
+              variant="open"
+            />
+          )}
           <RegistrationTable
             caption={`Kassiert (${paidRows.length})`}
             captionNote={pending === 0 ? null : pending === 1

@@ -250,7 +250,7 @@ export interface OpenCardsProps {
 
 Tandemmaster and Kamera are `CrewSelect`s with `dayIds = crewOfDay(allRows, …)` and `dayLabel` from `date` (Task 5).
 
-**Saving:** each control computes `changedFields(patchOf(before, dueBefore), patchOf(after, dueAfter))` with `before = editOf(row)`, the verdict from `storedVerdict(row)`, and the day's prices. Then it calls `saver.save(row.id, diff)`. Selects show the picked value until the save answers, then the row's value. Kassieren is disabled while `saver.pending(row.id)`. A save error is shown in the card (`role="alert"`).
+**Saving:** each control computes `changedFields(patchOf(before, dueBefore), patchOf(after, dueAfter))` with `before = editOf(row)`, the verdict from `storedVerdict(row)`, and the day's prices. Then it calls `saver.save(row.id, diff)`. Selects show the picked value until the save answers, then the row's value. Kassieren is disabled while `saver.pending(row.id)`. All of a card's controls are disabled while the day's `prices` is null (same reason Detail locks money actions before the price table arrives). A save error is shown in the card (`role="alert"`).
 
 **Load input:** keeps a local draft while focused and ignores incoming row values meanwhile. It saves on Enter or blur only when the draft differs. Empty saves `null`.
 
@@ -301,7 +301,7 @@ export interface VoucherDialogProps {
 ```
 Uses `<dialog>` with `showModal()` on mount, as `CollectDialog` does. The content and wording are copied from Detail's voucher block and Kassa voucher parts: Gutschein-Nr. (live check lines through `useVoucherCheck`), Gutschein-Leistung, the redemption line, the rejected block with `trotzdem anerkennen`, and the difference block with `Differenz dazurechnen`. It does **not** include the Zuzahlung till (Kassieren asks for it) or the price breakdown.
 
-Every change saves through `changedFields(patchOf(before), patchOf(after))`, as in the card. `voucherAmount` in the edit takes `check.amount` once the check returns, as on Detail, so the next save carries it. The number saves on Enter or blur, with `withVoucherNumber`. The dialog has a `Schließen` button; Escape closes it too.
+Every change saves through `changedFields(patchOf(before, dueOf(before, verdict, prices)), patchOf(after, dueOf(after, verdict, prices)))`, as in the card, with `verdict` from `verdictOf` (live check). Controls stay disabled while `prices` is null. `voucherAmount` in the edit takes `check.amount` once the check returns, as on Detail, so the next save carries it. The number saves on Enter or blur, with `withVoucherNumber`. The dialog has a `Schließen` button; Escape closes it too.
 
 **⚠ on the card:** the existing `voucher_check_status` reasons, plus a mismatch: `payment_method === 'voucher'`, both `voucher_list_service` and `voucher_service` set, and different. Its text is `Laut Liste: <voucherServiceLabel(voucher_list_service)>`. There's no ⚠ for the price difference.
 
@@ -322,9 +322,9 @@ Every change saves through `changedFields(patchOf(before), patchOf(after))`, as 
 - Modify: `web/manifest/src/Settings.tsx` (add `'manifestLayout'` to `Form`, `formOf` and `FORM_KEYS`, and a control)
 - Test: `web/manifest/src/Settings.test.tsx`
 
-The control is a checkbox in a new panel titled `Manifest`, labelled `Felder direkt in der Liste bearbeiten`, with the hint `Gilt für alle Geräte. Ohne Haken bleibt die Liste nur zum Lesen; bearbeitet wird in der Detailansicht.` Checked means `'cards'`. It is saved by Speichern like the other fields, and counts as an unsaved edit.
+The control (user's rule: minimal label that only names the layout, nothing about devices) is a `<select>` in a new panel titled `Manifest`, labelled `Layout der Manifest-Liste`, with the options `Tabelle` (`'table'`) and `Karten` (`'cards'`), and no hint text. It is saved by Speichern like the other fields, and counts as an unsaved edit.
 
-- [ ] **Step 1: Write failing tests:** `'switches the manifest list layout'`: tick it and press Speichern → `putSettings` called with `manifestLayout:'cards'`. `'reads the stored layout'`: `getSettings` → `'cards'` → the box is checked.
+- [ ] **Step 1: Write failing tests:** `'switches the manifest list layout'`: pick `Karten` and press Speichern → `putSettings` called with `manifestLayout:'cards'`. `'reads the stored layout'`: `getSettings` → `'cards'` → the select shows `Karten`.
 - [ ] **Step 2: Run** `npm --prefix web/manifest test -- src/Settings.test.tsx`. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm --prefix web/manifest test`. Expected: all pass.

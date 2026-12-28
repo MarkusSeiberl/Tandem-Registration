@@ -132,6 +132,10 @@ function migrate(db: Database.Database): void {
     ['voucher_accepted', 'INTEGER DEFAULT 0'],
     // File name of the guest's photo in the photos folder. NULL = no photo.
     ['photo_filename', 'TEXT'],
+    // The service the club list's Art names for the row's number, whatever the
+    // verdict; the manifest prefills the booking from it and warns on a mismatch.
+    // NULL = no number, no list, no matching entry, or an Art that maps to nothing.
+    ['voucher_list_service', 'TEXT'],
   ]
   for (const [name, type] of added) {
     if (!existing.has(name)) db.exec(`ALTER TABLE registrations ADD COLUMN ${name} ${type}`)

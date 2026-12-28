@@ -20,7 +20,7 @@ const CONFIG: SettingsType = {
   privacyText: 'Datenschutzinformation …',
   jumpLocation: 'Freistadt',
   backupDir: '',
-  voucherListPath: '',
+  voucherListPath: '', manifestLayout: 'table',
   prices: { jump: 270, video: 100, video_photo: 120, weight_over_90: 40, weight_over_100: 60 },
   payouts: {
     tandem_master: 45, video: 60, video_photo: 80, weight_over_90: 15, weight_over_100: 25,
@@ -51,8 +51,30 @@ describe('Settings', () => {
     expect(vi.mocked(api.putSettings).mock.calls[0][0]).toEqual({
       exportDir: 'C:/Tandem', jumpLocation: 'Linz', backupDir: '',
       contractText: 'Beförderungsvertrag …', privacyText: 'Datenschutzinformation …',
-      voucherListPath: '',
+      voucherListPath: '', manifestLayout: 'table',
     })
+  })
+
+  it('switches the manifest list layout', async () => {
+    render(<Settings />)
+    const layout = await screen.findByLabelText('Layout der Manifest-Liste')
+    expect(layout).toHaveValue('table')
+
+    await userEvent.selectOptions(layout, 'Karten')
+    expect(screen.getByText('Ungespeicherte Änderungen')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Einstellungen speichern' }))
+
+    await waitFor(() => expect(api.putSettings).toHaveBeenCalled())
+    expect(vi.mocked(api.putSettings).mock.calls[0][0])
+      .toMatchObject({ manifestLayout: 'cards' })
+  })
+
+  it('reads the stored layout', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({ ...CONFIG, manifestLayout: 'cards' })
+    render(<Settings />)
+    const layout = await screen.findByLabelText('Layout der Manifest-Liste')
+    expect(layout).toHaveValue('cards')
+    expect(within(layout).getByRole('option', { name: 'Karten' })).toHaveProperty('selected', true)
   })
 
   it('shows the mail account in its own panel', async () => {

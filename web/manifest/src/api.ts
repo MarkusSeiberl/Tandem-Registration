@@ -106,6 +106,8 @@ export interface Registration {
   // to warn about; the detail is the redemption date or the cancellation text.
   voucher_check_status: Exclude<VoucherStatus, 'ok'> | null
   voucher_check_detail: string | null
+  // The service the club list's Art names for the number, whatever the verdict.
+  voucher_list_service: VoucherService | null
   // 1 when the operator honours a voucher the list rejects; only then does a
   // rejected voucher take anything off the bill.
   voucher_accepted: number
@@ -118,6 +120,8 @@ export interface StammdatenItem {
   email?: string | null
 }
 
+export type ManifestLayout = 'table' | 'cards'
+
 export interface Settings {
   exportDir: string
   contractText: string
@@ -129,6 +133,7 @@ export interface Settings {
   payouts: Payouts
   /** Read-only view of the mail account; the app password never comes back. */
   mail: MailSettings
+  manifestLayout: ManifestLayout
 }
 
 export interface MailSettings {
@@ -146,7 +151,8 @@ export interface ManifestPatch {
   // from the price table and `price_override: 0` hands control back to it.
   price?: number | null
   price_override?: 0 | 1
-  payment_method?: PaymentMethod
+  // null: back to no payment yet (a voucher removed with no till picked).
+  payment_method?: PaymentMethod | null
   voucher_payment_method?: CollectedVia | null
   voucher_number?: string | null
   voucher_service?: VoucherService | null

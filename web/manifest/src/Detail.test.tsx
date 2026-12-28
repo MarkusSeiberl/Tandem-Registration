@@ -71,6 +71,7 @@ function makeRegistration(overrides: Partial<Registration> = {}): Registration {
     voucher_redeemed_at: null,
     voucher_redeem_synced_at: null,
     voucher_check_status: null,
+    voucher_list_service: null,
     voucher_check_detail: null,
     voucher_accepted: 0,
     ...overrides,
@@ -561,6 +562,22 @@ describe('Detail', () => {
         .toBe('/api/registrations/1/photo.jpg?v=p2.jpg'))
     expect(api.list).toHaveBeenCalledWith('2026-07-09')
     expect(screen.getByLabelText('Zahlungsart')).toHaveValue('cash')
+  })
+
+  it('offers the day crew first', async () => {
+    vi.mocked(api.masters).mockResolvedValue([
+      { id: 1, name: 'Bauer' }, { id: 2, name: 'Gruber' },
+    ])
+    vi.mocked(api.list).mockResolvedValue([
+      makeRegistration({ id: 2, jump_date: today(), tandem_master_id: 2 }),
+    ])
+    renderDetail(makeRegistration({ jump_date: today() }))
+    await screen.findByText('Zu kassieren')
+
+    const heute = await screen.findByRole('group', { name: 'Heute' })
+    expect(within(heute).getByRole('option', { name: 'Gruber' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Alle' })).getAllByRole('option'))
+      .toHaveLength(2)
   })
 
   it('shows Kein Foto when the photo was removed meanwhile', async () => {
@@ -1200,6 +1217,73 @@ describe('Detail — money state and safeguards', () => {
     )
     await waitFor(() => expect(api.checkVoucher).toHaveBeenCalled())
     expect(onDirtyChange).not.toHaveBeenCalledWith(true)
+  })
+
+  it('keeps the voucher amount when the list cannot be read', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.list).mockResolvedValue([])
+    vi.mocked(api.checkVoucher).mockResolvedValue({
+      ...CANCELLED_CHECK, number: '26-001', readable: false, status: null, paidText: null,
+      amount: null, art: null, service: null, error: 'Gutscheinliste nicht lesbar',
+    })
+    renderDetail(makeRegistration({
+      payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+      voucher_amount: 200, voucher_topup: 1, price: 70,
+    }))
+    await screen.findByText('Zu kassieren')
+    await waitFor(() => expect(api.checkVoucher).toHaveBeenCalledWith('26-001'))
+    // Let the resolved check reach the screen before anything is saved.
+    await act(async () => {})
+
+    await user.type(screen.getByLabelText('Load-Nr.'), '3')
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ voucher_amount: 200 })
+  })
+
+  it('clears the voucher amount for a number the list does not know', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.list).mockResolvedValue([])
+    vi.mocked(api.checkVoucher).mockResolvedValue({
+      ...CANCELLED_CHECK, number: '26-001', status: 'not_found', paidText: null,
+      amount: null, art: null, service: null,
+    })
+    renderDetail(makeRegistration({
+      payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+      voucher_amount: 200,
+    }))
+    await screen.findByText('Zu kassieren')
+    await waitFor(() => expect(api.checkVoucher).toHaveBeenCalledWith('26-001'))
+    // Let the resolved check reach the screen before anything is saved.
+    await act(async () => {})
+
+    await user.type(screen.getByLabelText('Load-Nr.'), '3')
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toMatchObject({ voucher_amount: null })
+  })
+
+  it('shows the voucher service the server filled in after saving', async () => {
+    const user = userEvent.setup()
+    // No answer from the list here, so whatever the screen shows afterwards
+    // came from the saved row and not from a live check.
+    vi.mocked(api.checkVoucher).mockRejectedValue(new Error('offline'))
+    // The server reads the service off the club's list when the number is
+    // saved, raises the booking to match and keeps the amount it was paid.
+    vi.mocked(api.patch).mockImplementation(async (_id, fields) => makeRegistration({
+      ...(fields as Partial<Registration>),
+      voucher_service: 'jump_video', extra_booking: 'video', voucher_amount: 200,
+    }))
+    renderDetail(makeRegistration({ payment_method: 'voucher' }))
+    await screen.findByText('Zu kassieren')
+
+    await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001')
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(await screen.findByText('Gespeichert.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Gutschein-Leistung/)).toHaveDisplayValue('Sprung+Video')
+    expect(screen.getByLabelText(/Gebuchte Leistung/)).toHaveDisplayValue('Video')
+    expect(screen.queryByText('Ungespeicherte Änderungen')).not.toBeInTheDocument()
   })
 
   it('says when the prices could not be loaded and loads them again on request', async () => {

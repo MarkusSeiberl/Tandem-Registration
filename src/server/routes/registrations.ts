@@ -13,6 +13,7 @@ import type { Config } from '../config'
 import { dayIsFrozen, repriceDay, startDay, tablesForDay } from '../dayTables'
 import { today } from '../day'
 import { refreshVoucherFlag, refreshVoucherFlags } from '../voucherFlag'
+import { prefillVoucherService } from '../voucherPrefill'
 import { deletePhotoFile } from '../photos'
 
 export function safeNamePart(s: string): string {
@@ -126,6 +127,15 @@ export function registerRegistrationRoutes(
         payment_method: v.voucher_number ? 'voucher' : null,
         price: computePrice({ weight_surcharge: weightSurcharge }, dayPrices),
       })
+    // Awaited so the manifest's first load already shows the service; a missing
+    // or locked list must not fail a registration that is already stored.
+    if (v.voucher_number) {
+      try {
+        await prefillVoucherService(db, cfgRef.current, Number(info.lastInsertRowid))
+      } catch (err) {
+        app.log.error({ err, id: info.lastInsertRowid }, 'voucher service prefill failed')
+      }
+    }
     sse.broadcast('changed', { id: info.lastInsertRowid })
     // Best-effort desktop notification on the server machine; never blocks the
     // response or fails the registration.
@@ -223,7 +233,11 @@ export function registerRegistrationRoutes(
     delete body.paid_at
     if (paid !== undefined && typeof paid !== 'boolean')
       return reply.code(400).send({ error: 'Kassiert-Status ungültig' })
-    if ('payment_method' in body && !PAYMENT_METHODS.includes(body.payment_method))
+    // null puts the row back to "no payment yet", as a guest stands after
+    // registering: the manifest's card does that when a voucher is removed and
+    // no Bar or Karte was picked for the rest.
+    if ('payment_method' in body && body.payment_method !== null &&
+        !PAYMENT_METHODS.includes(body.payment_method))
       return reply.code(400).send({ error: 'Zahlungsart ungültig' })
     // Cleared with null like camera_flyer_id; a load is only ever counted
     // upwards, so a negative number is a typo, not a load.
@@ -376,6 +390,16 @@ export function registerRegistrationRoutes(
         // fail the operator's save. The catch does nothing beyond logging —
         // keeping the save intact is the whole point.
         app.log.error({ err, id }, 'Gutschein-Einlösung konnte nicht vermerkt werden')
+      }
+
+      // A new number fills an empty Gutschein-Leistung from the list. It goes
+      // before the verdict below so that one's reprice sees the filled service.
+      if ('voucher_number' in body && body.voucher_number !== current.voucher_number) {
+        try {
+          await prefillVoucherService(db, cfgRef.current, id)
+        } catch (err) {
+          app.log.error({ err, id }, 'voucher service prefill failed')
+        }
       }
 
       // A new number needs a new verdict, and collecting fixes the verdict the

@@ -303,3 +303,22 @@ test('an empty sender name falls back to the default, and read-only fields are i
   })
   await app.close()
 })
+
+test('stores the manifest layout', async () => {
+  const { app } = testServer()
+  const res = await app.inject({ method: 'PUT', url: '/api/settings', payload: { manifestLayout: 'cards' } })
+  expect(res.statusCode).toBe(200)
+  expect(res.json().manifestLayout).toBe('cards')
+  const get = await app.inject({ method: 'GET', url: '/api/settings' })
+  expect(get.json().manifestLayout).toBe('cards')
+  await app.close()
+})
+
+test('refuses an unknown manifest layout', async () => {
+  const { app, cfgRef } = testServer()
+  const res = await app.inject({ method: 'PUT', url: '/api/settings', payload: { manifestLayout: 'grid' } })
+  expect(res.statusCode).toBe(400)
+  expect(res.json()).toEqual({ error: 'manifestLayout ungültig' })
+  expect(cfgRef.current.manifestLayout).toBe('table')
+  await app.close()
+})

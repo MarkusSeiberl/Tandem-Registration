@@ -1,25 +1,32 @@
 import { useEffect, useId, useState } from 'react'
 import {
-  checkVoucher, dayTables, patch, remove, flyers as fetchFlyers, masters as fetchMasters,
+  dayTables, patch, remove, flyers as fetchFlyers, masters as fetchMasters,
   contractPdfUrl, urkundePdfUrl, photoUrl, removePhoto, list as listDay,
 } from './api'
 import type {
   CollectedVia, DayTables, ExtraBooking, ManifestPatch, PaymentMethod, Prices, Registration,
-  StammdatenItem, VoucherCheck, VoucherService, WeightSurcharge,
+  StammdatenItem, VoucherService, WeightSurcharge,
 } from './api'
 import {
   COLLECTED_VIA, EXTRA_BOOKINGS, PAYMENT_METHODS, VOUCHER_SERVICES, WEIGHT_SURCHARGES,
   genderLabel,
 } from './labels'
 import {
-  REJECTED_VOUCHER_STATUSES, atLeast, collectedVia, formatEuro, priceLines, serviceOfVoucher,
+  REJECTED_VOUCHER_STATUSES, collectedVia, formatEuro, priceLines,
   surchargeForWeight, voucherCovered, voucherValue,
 } from './pricing'
+import {
+  amountFromCheck, cameraFlyerAllowed, patchOf, pricedFieldsOf, showsVoucher, verdictOf,
+  voucherTillApplies, withVoucherNumber, withVoucherService,
+} from './rowRules'
+import type { RowEdit } from './rowRules'
+import { useVoucherCheck } from './useVoucherCheck'
 import { formatDate, voucherAmountText, voucherServiceText, voucherStatusText } from './voucher'
 import { today } from './date'
 import { useEvents } from './useEvents'
 import PersonSilhouette from './PersonSilhouette'
 import CollectDialog from './CollectDialog'
+import CrewSelect, { crewOfDay } from './CrewSelect'
 import TrashIcon from './TrashIcon'
 
 export interface DetailProps {
@@ -64,7 +71,6 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     useState<CollectedVia | ''>(registration.voucher_payment_method ?? '')
   const [voucherNumber, setVoucherNumber] = useState<string>(registration.voucher_number ?? '')
   const [voucherService, setVoucherService] = useState<VoucherService | ''>(registration.voucher_service ?? '')
-  const [voucherCheck, setVoucherCheck] = useState<VoucherCheck | null>(null)
   // What the club's list says this voucher was paid for, and whether the guest
   // pays the rise since then. The amount is kept in state rather than read off
   // the check on every render: the check is dropped while the operator is still
@@ -102,16 +108,30 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
   const registrationId = registration.id
   const jumpDate = registration.jump_date
-  useEvents(() => {
+  // The day's rows tell who is on duty, for the crew dropdowns. They include
+  // this guest's own stored row.
+  const [dayRows, setDayRows] = useState<Registration[]>([])
+  const dayLabel = jumpDate === today() ? 'Heute' : 'An diesem Tag'
+  const readDay = (isCurrent: () => boolean = () => true) => {
     listDay(jumpDate)
       .then((rows) => {
+        if (!isCurrent()) return
+        setDayRows(rows)
         const row = rows.find((r) => r.id === registrationId)
         if (row) setPhotoFilename(row.photo_filename)
       })
       .catch(() => {
         // Nothing on screen depends on this read; the next change event retries.
       })
-  })
+  }
+  useEffect(() => {
+    let current = true
+    readDay(() => current)
+    return () => { current = false }
+    // readDay only closes over jumpDate and registrationId, listed here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpDate, registrationId])
+  useEvents(() => readDay())
 
   const ids = {
     voucherNumber: useId(),
@@ -149,57 +169,28 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     return () => { cancelled = true }
   }, [registration.jump_date, loadAttempt])
 
-  // A voucher number and the covered service only exist when the guest actually
-  // paid with one.
-  const showVoucherNumber = paymentMethod === 'voucher'
+  // The fields on screen, in the shape the shared row rules take.
+  const edit: RowEdit = {
+    tandemMasterId, loadNumber, price, priceOverride, paymentMethod, voucherPaymentMethod,
+    voucherNumber, voucherService, voucherAmount, voucherTopup, voucherAccepted, extraBooking,
+    weightSurcharge, cameraFlyerId, notes,
+  }
 
-  // Checked shortly after typing stops, not per keystroke: the club's list may
-  // live in OneDrive. The server caches it against the file's mtime, so a repeat
-  // check of the same number costs nothing.
+  const showVoucherNumber = showsVoucher(edit)
+
+  const voucherCheck = useVoucherCheck(voucherNumber, showVoucherNumber)
+  // No number, no amount. A check that comes back brings the amount the club's
+  // list names; one that could not read the list or is still out leaves the
+  // amount alone.
   useEffect(() => {
-    const number = voucherNumber.trim()
-    if (!showVoucherNumber || number.length === 0) {
-      setVoucherCheck(null)
-      setVoucherAmount(null)
-      return
-    }
-    // The previous number's answer is about the previous number. Left on screen
-    // for the debounce window it would state what the club's list says about a
-    // voucher that is no longer in the field — a sentence about money that is
-    // wrong for what the operator is looking at.
-    setVoucherCheck(null)
-    let cancelled = false
-    const timer = setTimeout(() => {
-      checkVoucher(number)
-        .then((result) => {
-          if (cancelled) return
-          setVoucherCheck(result)
-          setVoucherAmount(result.amount)
-        })
-        .catch(() => { if (!cancelled) setVoucherCheck(null) })
-    }, 350)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
+    if (!showVoucherNumber || voucherNumber.trim().length === 0) setVoucherAmount(null)
   }, [voucherNumber, showVoucherNumber])
+  useEffect(() => {
+    if (voucherCheck) setVoucherAmount((current) => amountFromCheck(voucherCheck, current))
+  }, [voucherCheck])
 
   const paid = registration.paid_at != null
-  const numberAsSaved = voucherNumber.trim() === (registration.voucher_number ?? '')
-  // The verdict this row is priced with, the same one the server prices it
-  // with. A collected row — and one whose redemption already reached the club's
-  // file — keeps the verdict it was collected under: a live check would call
-  // the voucher redeemed by this very row. Otherwise the live check wins once
-  // it is back, and until then the verdict stored with the number stands.
-  const verdict: string | null = !showVoucherNumber
-    ? null
-    : numberAsSaved && (paid || registration.voucher_redeem_synced_at)
-      ? registration.voucher_check_status
-      : voucherCheck && !voucherCheck.configured
-        ? null
-        : voucherCheck?.readable
-          ? (voucherCheck.status === 'ok' ? null : voucherCheck.status)
-          : numberAsSaved ? registration.voucher_check_status : null
+  const verdict = verdictOf({ edit, row: registration, check: voucherCheck })
   const voucherRejectedByList =
     (REJECTED_VOUCHER_STATUSES as readonly string[]).includes(verdict ?? '')
 
@@ -216,28 +207,12 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     : registration.voucher_redeemed_at
       ? 'Einlösung vermerkt, aber noch nicht in die Gutscheinliste geschrieben.'
       : null
-  // Kameraflieger only with video booked. A video voucher is covered by this:
-  // choosing it raises the booking to match. Lowering the booking below video
-  // afterwards drops the flyer, because the flyer's mail, payouts and
-  // statistics all go by the booking and would leave the row out.
-  const showCameraFlyer = extraBooking === 'video' || extraBooking === 'video_photo'
+  const showCameraFlyer = cameraFlyerAllowed(edit)
   // Booked video with nobody to film it is a flyer missing on the load. Said,
   // not enforced: the flyer is often settled at the plane, after the row.
   const cameraFlyerMissing = showCameraFlyer && cameraFlyerId === ''
 
-  // One description of this row's money, used for the breakdown and for the
-  // voucher difference alike, so the two can never disagree about what the
-  // voucher covers.
-  const pricedFields = {
-    payment_method: paymentMethod,
-    voucher_service: showVoucherNumber ? voucherService : null,
-    extra_booking: extraBooking,
-    weight_surcharge: weightSurcharge,
-    voucher_topup: showVoucherNumber && voucherTopup,
-    voucher_amount: voucherAmount,
-    voucher_check_status: verdict,
-    voucher_accepted: showVoucherNumber && voucherAccepted,
-  }
+  const pricedFields = pricedFieldsOf(edit, verdict)
   const lines = prices ? priceLines(pricedFields, prices) : []
   const computed = lines.reduce((sum, l) => sum + l.amount, 0)
   // Worth saying out loud, once: the club edited a price after this jump day had
@@ -272,10 +247,8 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
           formatEuro
         )
       : null
-  // A voucher moves no money by itself, so the till it lands in is only a
-  // question once the guest actually owes something on top of it. The field
-  // stays in place either way and says which of the two it is.
-  const showVoucherPayment = showVoucherNumber && due > 0
+  // The till field stays in place either way and says which of the two it is.
+  const showVoucherPayment = voucherTillApplies(edit, due)
   // Money is owed and nobody recorded where it went: that till will not add up at
   // closing. Worth a warning, not worth blocking a half-finished row from saving.
   const tillMissing = showVoucherPayment && voucherPaymentMethod === ''
@@ -311,35 +284,7 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
   // Speichern and Kassieren, so collecting from here also saves what is on
   // screen instead of collecting the row as it was.
   function changes(): ManifestPatch {
-    return {
-      tandem_master_id: tandemMasterId === '' ? null : tandemMasterId,
-      load_number: loadNumber === '' ? null : loadNumber,
-      // Without an override the price is left to the server, which derives it
-      // from the price table — sending our preview back would let two manifest
-      // clients with stale settings disagree.
-      ...(priceOverride
-        ? { price: price === '' ? null : price }
-        : { price_override: 0 as const }),
-      payment_method: paymentMethod === '' ? undefined : paymentMethod,
-      // Clear a stale voucher number if the guest no longer pays by voucher.
-      voucher_number: showVoucherNumber ? (voucherNumber.trim() === '' ? null : voucherNumber.trim()) : null,
-      voucher_service: showVoucherNumber ? (voucherService === '' ? null : voucherService) : null,
-      // The amount travels with the flag so the server can price this row
-      // again — on a save, on a reprice — without reaching for the club's
-      // Excel file, which may be locked, edited or gone by then.
-      voucher_topup: showVoucherNumber && voucherTopup ? 1 : 0,
-      voucher_amount: showVoucherNumber ? voucherAmount : null,
-      voucher_accepted: showVoucherNumber && voucherAccepted ? 1 : 0,
-      // Likewise drop the till once there is nothing left to collect.
-      voucher_payment_method: showVoucherPayment
-        ? (voucherPaymentMethod === '' ? null : voucherPaymentMethod)
-        : null,
-      extra_booking: extraBooking,
-      weight_surcharge: weightSurcharge,
-      // Clear a stale flyer selection if the booking no longer includes video.
-      camera_flyer_id: showCameraFlyer ? (cameraFlyerId === '' ? null : cameraFlyerId) : null,
-      notes: notes.trim() === '' ? null : notes.trim(),
-    }
+    return patchOf(edit, due)
   }
 
   // The server owns the stored values; adopt them so the fields cannot drift
@@ -349,6 +294,11 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     setPriceOverride(!!updated.price_override)
     setVoucherTopup(!!updated.voucher_topup)
     setVoucherAccepted(!!updated.voucher_accepted)
+    // A saved voucher number may come back with the service the club's list
+    // names for it, the booking raised to match and the amount it was paid.
+    setVoucherService(updated.voucher_service ?? '')
+    setExtraBooking(updated.extra_booking ?? 'none')
+    setVoucherAmount(updated.voucher_amount ?? null)
     // The server trims the note and turns an empty one into nothing.
     setNotes(updated.notes ?? '')
     setDirty(false)
@@ -551,17 +501,13 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
           <label className="field">
             Tandemmaster
-            <select
+            <CrewSelect
               value={tandemMasterId}
-              onChange={(e) => edited(setTandemMasterId)(e.target.value === '' ? '' : Number(e.target.value))}
-            >
-              <option value="">— auswählen —</option>
-              {masterList.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+              items={masterList}
+              dayIds={crewOfDay(dayRows, 'tandem_master_id')}
+              dayLabel={dayLabel}
+              onChange={edited(setTandemMasterId)}
+            />
           </label>
 
           <label className="field">
@@ -614,10 +560,9 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
                   value={voucherNumber}
                   aria-describedby={ids.voucherChecks}
                   onChange={(e) => {
-                    edited(setVoucherNumber)(e.target.value)
-                    // Honouring a rejected voucher is a decision about that
-                    // voucher, not about whatever number is typed next.
-                    setVoucherAccepted(false)
+                    const next = withVoucherNumber(edit, e.target.value)
+                    edited(setVoucherNumber)(next.voucherNumber)
+                    setVoucherAccepted(next.voucherAccepted)
                   }}
                 />
                 <div id={ids.voucherChecks} className="voucher-checks" aria-live="polite">
@@ -645,12 +590,9 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
                   name="voucher_service"
                   value={voucherService}
                   onChange={(e) => {
-                    const next = e.target.value as VoucherService | ''
-                    edited(setVoucherService)(next)
-                    // The guest flies at least what the voucher covers, so raise
-                    // the booking to match — otherwise the voucher would be worth
-                    // more than the service and the difference would read as 0.
-                    setExtraBooking((current) => atLeast(current, serviceOfVoucher(next)))
+                    const next = withVoucherService(edit, e.target.value as VoucherService | '')
+                    edited(setVoucherService)(next.voucherService)
+                    setExtraBooking(next.extraBooking)
                   }}
                 >
                   <option value="">— auswählen —</option>
@@ -740,20 +682,16 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
           */}
           <div className="field">
             <label htmlFor={ids.cameraFlyer}>Kameraflieger</label>
-            <select
+            <CrewSelect
               id={ids.cameraFlyer}
               disabled={!showCameraFlyer}
               value={showCameraFlyer ? cameraFlyerId : ''}
+              items={flyerList}
+              dayIds={crewOfDay(dayRows, 'camera_flyer_id')}
+              dayLabel={dayLabel}
               aria-describedby={ids.cameraFlyerHint}
-              onChange={(e) => edited(setCameraFlyerId)(e.target.value === '' ? '' : Number(e.target.value))}
-            >
-              <option value="">— auswählen —</option>
-              {flyerList.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
+              onChange={edited(setCameraFlyerId)}
+            />
             <p id={ids.cameraFlyerHint} className={cameraFlyerMissing ? 'field-hint warn' : 'field-hint'}>
               {!showCameraFlyer
                 ? 'Kein Video gebucht.'

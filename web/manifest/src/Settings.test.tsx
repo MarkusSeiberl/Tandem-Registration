@@ -51,7 +51,7 @@ describe('Settings', () => {
     expect(vi.mocked(api.putSettings).mock.calls[0][0]).toEqual({
       exportDir: 'C:/Tandem', jumpLocation: 'Linz', backupDir: '',
       contractText: 'Beförderungsvertrag …', privacyText: 'Datenschutzinformation …',
-      voucherListPath: '', manifestLayout: 'table',
+      voucherListPath: '', manifestLayout: 'table', voucherTopupFree: 'never',
     })
   })
 
@@ -67,6 +67,41 @@ describe('Settings', () => {
     await waitFor(() => expect(api.putSettings).toHaveBeenCalled())
     expect(vi.mocked(api.putSettings).mock.calls[0][0])
       .toMatchObject({ manifestLayout: 'cards' })
+  })
+
+  it('chooses how far back vouchers pay no top-up, and says from when', async () => {
+    const year = new Date().getFullYear()
+    render(<Settings />)
+    const rule = await screen.findByLabelText('Gutschein ohne Aufpreis einlösen')
+    expect(rule).toHaveValue('never')
+    expect(rule).toHaveAccessibleDescription('Bei jedem Gutschein wird die Differenz zum heutigen Preis angezeigt.')
+    expect(within(rule).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Nie', 'Gutscheine aus diesem Jahr', 'Gutscheine der letzten 2 Jahre',
+      'Gutscheine der letzten 3 Jahre', 'Immer',
+    ])
+
+    await userEvent.selectOptions(rule, 'Gutscheine der letzten 2 Jahre')
+    expect(rule).toHaveAccessibleDescription(
+      `Kein Aufpreis für Gutscheine, die ab 1.1.${year - 1} ausgestellt wurden.`)
+    await userEvent.selectOptions(rule, 'Gutscheine aus diesem Jahr')
+    expect(rule).toHaveAccessibleDescription(
+      `Kein Aufpreis für Gutscheine, die ab 1.1.${year} ausgestellt wurden.`)
+    await userEvent.selectOptions(rule, 'Gutscheine der letzten 3 Jahre')
+    expect(rule).toHaveAccessibleDescription(
+      `Kein Aufpreis für Gutscheine, die ab 1.1.${year - 2} ausgestellt wurden.`)
+    await userEvent.selectOptions(rule, 'Immer')
+    expect(rule).toHaveAccessibleDescription('Kein Gutschein zahlt einen Aufpreis, egal wie alt.')
+
+    await userEvent.selectOptions(rule, 'Gutscheine der letzten 2 Jahre')
+    await userEvent.click(screen.getByRole('button', { name: 'Einstellungen speichern' }))
+    await waitFor(() => expect(api.putSettings).toHaveBeenCalled())
+    expect(vi.mocked(api.putSettings).mock.calls[0][0]).toMatchObject({ voucherTopupFree: 'two_years' })
+  })
+
+  it('reads the stored top-up rule', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({ ...CONFIG, voucherTopupFree: 'always' })
+    render(<Settings />)
+    expect(await screen.findByLabelText('Gutschein ohne Aufpreis einlösen')).toHaveValue('always')
   })
 
   it('reads the stored layout', async () => {

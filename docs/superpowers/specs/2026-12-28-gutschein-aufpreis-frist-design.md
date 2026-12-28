@@ -138,15 +138,17 @@ to the builder, as long as server and manifest app use the same value. It is
 read from the current config, never from the frozen day tables.
 
 **Collected rows keep their verdict.** New column
-`registrations.voucher_topup_exempt INTEGER` (0/1). Written by the server in the
-PATCH that collects a row (the `paid === true && !current.paid_at` transition in
-`src/server/routes/registrations.ts`), from the rule above, before that PATCH
-computes the price; cleared to null when a row is set back to open. Never
-accepted from a client. The pricing asks:
+`registrations.voucher_topup_exempt INTEGER` (0/1), the resolved verdict the
+pricing reads, so a price stays reproducible from the row alone. Never accepted
+from a client. The server keeps it current on every open row, from the rule
+above, wherever one of its inputs changes: the stored date (verdict refresh),
+the setting (settings save), a PATCH of an open row (including the PATCH that
+collects it, before that PATCH computes the price, and the one that sets a row
+back to open). Once a row is collected nothing rewrites it:
 
 ```
-exempt(row) = row is collected ? row.voucher_topup_exempt == 1
-                               : topupExempt(row.voucher_dated_on, row.jump_date, setting)
+voucher_topup_exempt = row is collected ? (left as it was when collected)
+                                        : topupExempt(row.voucher_dated_on, row.jump_date, setting)
 ```
 
 So a collected row's lines, the detail screen of a collected row, a later edit

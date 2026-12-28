@@ -765,6 +765,46 @@ describe('Detail', () => {
     expect(line.className).not.toContain('warn')
   })
 
+  // The club charges no top-up for vouchers from this year: no block, nothing
+  // to tick, and the plain line says why there is no difference to decide.
+  it('shows no difference for a voucher from an exempt year, and says so', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.dayTables).mockResolvedValue({
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'this_year',
+      current: { prices: PRICES, payouts: PAYOUTS },
+    })
+    vi.mocked(api.checkVoucher).mockResolvedValue({ ...OK_CHECK, datedOn: '2026-01-10' })
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    await typeVoucherNumber(user, '26-001')
+    await screen.findByText(/Bezahlt am/)
+    await user.selectOptions(screen.getByLabelText(/Gutschein-Leistung/), 'jump_video')
+
+    expect(document.querySelector('.voucher-difference')).toBeNull()
+    expect(screen.queryByLabelText(/Differenz dazurechnen/)).not.toBeInTheDocument()
+    expect(await screen.findByText('355 € damals · 370 € heute · kein Aufpreis (Gutschein aus 2026)'))
+      .toBeInTheDocument()
+  })
+
+  it('keeps the difference for a voucher from before the exempt years', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.dayTables).mockResolvedValue({
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'this_year',
+      current: { prices: PRICES, payouts: PAYOUTS },
+    })
+    vi.mocked(api.checkVoucher).mockResolvedValue({ ...OK_CHECK, datedOn: '2025-11-10' })
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    await typeVoucherNumber(user, '26-001')
+    await screen.findByText(/Bezahlt am/)
+    await user.selectOptions(screen.getByLabelText(/Gutschein-Leistung/), 'jump_video')
+
+    expect(document.querySelector('.voucher-difference')).not.toBeNull()
+    expect(screen.getByLabelText(/Differenz dazurechnen/)).toBeInTheDocument()
+  })
+
   it('sets the difference apart from the plain damals-heute line', async () => {
     const user = userEvent.setup()
     vi.mocked(api.checkVoucher).mockResolvedValue(OK_CHECK)

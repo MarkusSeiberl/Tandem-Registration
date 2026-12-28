@@ -6,6 +6,7 @@ import VoucherDialog from './VoucherDialog'
 import * as api from './api'
 import type { Prices, Registration, VoucherCheck } from './api'
 import { useRowSaver } from './useRowSaver'
+import type { TopupFree } from './pricing'
 
 vi.mock('./api', () => ({
   patch: vi.fn(),
@@ -85,27 +86,30 @@ function makeCheck(overrides: Partial<VoucherCheck> = {}): VoucherCheck {
 
 // The dialog as List holds it: the live row, saved through the row's saver,
 // with every answer folded back into the row.
-function Harness({ initial, onClose }: { initial: Registration; onClose: () => void }) {
+function Harness({ initial, onClose, topupFree = 'never' }: {
+  initial: Registration; onClose: () => void; topupFree?: TopupFree
+}) {
   const [row, setRow] = useState(initial)
   const saver = useRowSaver(setRow)
   return (
     <VoucherDialog
       row={row}
       prices={PRICES}
+      topupFree={topupFree}
       save={(fields) => saver.save(row.id, fields)}
       onClose={onClose}
     />
   )
 }
 
-function renderDialog(row: Registration) {
+function renderDialog(row: Registration, topupFree: TopupFree = 'never') {
   let stored = row
   patch.mockImplementation(async (_id, fields) => {
     stored = { ...stored, ...(fields as Partial<Registration>) }
     return stored
   })
   const onClose = vi.fn()
-  render(<Harness initial={row} onClose={onClose} />)
+  render(<Harness initial={row} onClose={onClose} topupFree={topupFree} />)
   return { onClose }
 }
 
@@ -151,6 +155,29 @@ describe('VoucherDialog', () => {
     expect(patch).toHaveBeenCalledWith(1, { voucher_accepted: 1 })
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('Gutschein laut Liste ungültig — wird trotzdem abgezogen.'))
+  })
+
+  it('shows no difference for a voucher from an exempt year, and says so', async () => {
+    checkVoucher.mockResolvedValue(makeCheck({ amount: 200, datedOn: '2026-01-10' }))
+    renderDialog(makeRow(), 'this_year')
+
+    expect(await screen.findByText('200 € damals · 259 € heute · kein Aufpreis (Gutschein aus 2026)'))
+      .toBeInTheDocument()
+    expect(screen.queryByLabelText('Differenz dazurechnen')).not.toBeInTheDocument()
+  })
+
+  it('keeps the difference for a voucher from before the exempt years', async () => {
+    checkVoucher.mockResolvedValue(makeCheck({ amount: 200, datedOn: '2025-11-10' }))
+    renderDialog(makeRow(), 'this_year')
+
+    expect(await screen.findByLabelText('Differenz dazurechnen')).toBeInTheDocument()
+  })
+
+  it('says "kein Aufpreis" without a year when every voucher is exempt and this one has no date', async () => {
+    checkVoucher.mockResolvedValue(makeCheck({ amount: 200, datedOn: null }))
+    renderDialog(makeRow(), 'always')
+
+    expect(await screen.findByText('200 € damals · 259 € heute · kein Aufpreis')).toBeInTheDocument()
   })
 
   it('charging the difference saves at once', async () => {

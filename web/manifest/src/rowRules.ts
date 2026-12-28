@@ -2,8 +2,8 @@ import type {
   CollectedVia, ExtraBooking, ManifestPatch, PaymentMethod, Prices, Registration,
   VoucherCheck, VoucherService, WeightSurcharge,
 } from './api'
-import { atLeast, priceLines, serviceOfVoucher } from './pricing'
-import type { PricedFields } from './pricing'
+import { atLeast, priceLines, serviceOfVoucher, topupExempt } from './pricing'
+import type { PricedFields, TopupFree } from './pricing'
 
 // The rules behind every field the manifest edits on a row: which fields count,
 // what a change takes with it, and the PATCH that stores the lot. The detail
@@ -19,6 +19,10 @@ export interface RowEdit {
   voucherService: VoucherService | ''; voucherAmount: number | null
   voucherTopup: boolean; voucherAccepted: boolean; extraBooking: ExtraBooking
   weightSurcharge: WeightSurcharge; cameraFlyerId: number | ''; notes: string
+  // Not edited by anyone: whether the voucher pays no top-up, as the server
+  // resolved it for the row or exemptOf judges it from a live check. It prices
+  // the row and is never sent: the server resolves it for itself.
+  voucherTopupExempt: boolean
 }
 
 // The fields as the row stores them, before anybody edits anything.
@@ -39,12 +43,13 @@ export function editOf(r: Registration): RowEdit {
     weightSurcharge: r.weight_surcharge ?? 'none',
     cameraFlyerId: r.camera_flyer_id ?? '',
     notes: r.notes ?? '',
+    voucherTopupExempt: !!r.voucher_topup_exempt,
   }
 }
 
 // A voucher number and the covered service only exist when the guest actually
 // paid with one.
-export function showsVoucher(e: RowEdit): boolean {
+export function showsVoucher(e: Pick<RowEdit, 'paymentMethod'>): boolean {
   return e.paymentMethod === 'voucher'
 }
 
@@ -68,6 +73,7 @@ export function pricedFieldsOf(e: RowEdit, verdict: string | null): PricedFields
     weight_surcharge: e.weightSurcharge,
     voucher_topup: showVoucherNumber && e.voucherTopup,
     voucher_amount: e.voucherAmount,
+    voucher_topup_exempt: showVoucherNumber && e.voucherTopupExempt,
     voucher_check_status: verdict,
     voucher_accepted: showVoucherNumber && e.voucherAccepted,
   }
@@ -188,6 +194,25 @@ export function verdictOf(
         : check?.readable
           ? (check.status === 'ok' ? null : check.status)
           : numberAsSaved ? row.voucher_check_status : null
+}
+
+// Whether the row's voucher pays no top-up, judged the way the server judges
+// it. A collected row keeps the verdict it was collected under. An open row
+// follows a readable check for the number in the field, which is what the
+// server will store once the number is saved; until one is back, the stored
+// verdict stands for the number as saved.
+export function exemptOf(
+  { edit, row, check, free }: {
+    edit: Pick<RowEdit, 'paymentMethod' | 'voucherNumber'>; row: Registration
+    check: VoucherCheck | null; free: TopupFree | null
+  }
+): boolean {
+  if (!showsVoucher(edit)) return false
+  if (row.paid_at != null) return !!row.voucher_topup_exempt
+  if (free === 'always') return true
+  if (check?.configured && check.readable) return topupExempt(check.datedOn, row.jump_date, free ?? 'never')
+  const numberAsSaved = edit.voucherNumber.trim() === (row.voucher_number ?? '')
+  return numberAsSaved && !!row.voucher_topup_exempt
 }
 
 // The voucher amount once a check is back. A list that is switched on and

@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest'
 import {
   atLeast, serviceOfVoucher, collectedVia, computePrice, priceLines, surchargeForWeight, voucherCovered, voucherTopup,
-  voucherValue,
+  voucherValue, topupExempt,
 } from '../src/server/pricing'
 import { DEFAULT_PRICES } from '../src/server/config'
 
@@ -186,4 +186,31 @@ test('atLeast never lowers a booking', () => {
   expect(atLeast('video_photo', 'video')).toBe('video_photo')
   expect(atLeast('none', 'video')).toBe('video')
   expect(serviceOfVoucher('jump_video')).toBe('video')
+})
+
+test('the top-up rule counts whole calendar years back from the jump day', () => {
+  expect(topupExempt('2026-03-01', '2026-07-01', 'this_year')).toBe(true)
+  expect(topupExempt('2025-12-31', '2026-07-01', 'this_year')).toBe(false)
+  expect(topupExempt('2025-01-01', '2026-07-01', 'two_years')).toBe(true)
+  expect(topupExempt('2024-12-31', '2026-07-01', 'two_years')).toBe(false)
+  expect(topupExempt('2024-01-01', '2026-07-01', 'three_years')).toBe(true)
+  expect(topupExempt('2023-12-31', '2026-07-01', 'three_years')).toBe(false)
+  expect(topupExempt('2026-03-01', '2026-07-01', 'never')).toBe(false)
+})
+
+test('a voucher without a date is exempt only when every voucher is', () => {
+  expect(topupExempt(null, '2026-07-01', 'three_years')).toBe(false)
+  expect(topupExempt(undefined, '2026-07-01', 'this_year')).toBe(false)
+  expect(topupExempt(null, '2026-07-01', 'always')).toBe(true)
+})
+
+test('an exempt voucher charges no top-up even with the box ticked', () => {
+  const fields = {
+    payment_method: 'voucher' as const, voucher_service: 'jump' as const,
+    voucher_topup: 1, voucher_amount: 245,
+  }
+  expect(voucherTopup({ ...fields, voucher_topup_exempt: 0 }, p)).toBe(p.jump - 245)
+  expect(voucherTopup({ ...fields, voucher_topup_exempt: 1 }, p)).toBe(0)
+  expect(priceLines({ ...fields, voucher_topup_exempt: 1 }, p).map((l) => l.label))
+    .not.toContain('Gutschein-Differenz')
 })

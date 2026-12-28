@@ -38,6 +38,10 @@ export interface PricedFields {
   // row alone, on a day the club's Excel file is unreachable or has been edited.
   voucher_topup?: number | boolean | null
   voucher_amount?: number | null
+  // Whether this voucher is dated recently enough that the club charges no
+  // top-up for it at all. Resolved by the server and stored on the row
+  // (resolveTopupExempt), so the price stays reproducible from the row alone.
+  voucher_topup_exempt?: number | boolean | null
   // The club list's verdict on the number as stored on the row, and whether the
   // operator honours the voucher regardless.
   voucher_check_status?: string | null
@@ -97,13 +101,31 @@ export function voucherCovered(fields: PricedFields, prices: Prices): number {
   return Math.min(voucherValue(fields.voucher_service, prices), service)
 }
 
+// How far back a voucher pays no top-up for the price rise since it was dated,
+// in whole calendar years counted back from the jump day: 'this_year' is the
+// jump day's year, 'two_years' adds the year before, and so on. 'never' is how
+// the app always behaved; 'always' exempts every voucher, dated or not.
+export type TopupFree = 'never' | 'this_year' | 'two_years' | 'three_years' | 'always'
+export const TOPUP_FREE_VALUES: readonly TopupFree[] = ['never', 'this_year', 'two_years', 'three_years', 'always']
+const TOPUP_FREE_YEARS: Partial<Record<TopupFree, number>> = { this_year: 1, two_years: 2, three_years: 3 }
+
+// Whether a voucher dated `datedOn` (YYYY-MM-DD) pays no top-up on `jumpDate`.
+// A voucher without a date counts as old: the club loses nothing by asking.
+export function topupExempt(datedOn: string | null | undefined, jumpDate: string, free: TopupFree): boolean {
+  if (free === 'always') return true
+  const years = TOPUP_FREE_YEARS[free]
+  if (years === undefined || !datedOn) return false
+  return Number(datedOn.slice(0, 4)) >= Number(jumpDate.slice(0, 4)) - (years - 1)
+}
+
 // What the guest is charged for the price rise since the voucher was bought.
 // Zero unless the manifest ticked the box: honouring an old voucher at today's
 // price is the club's default, and turning that into money is a decision someone
 // has to make in front of the guest. Never negative — a voucher bought above
-// today's price is not refunded.
+// today's price is not refunded. Zero as well for an exempt voucher, whether or
+// not the box was ticked before the voucher became exempt.
 export function voucherTopup(fields: PricedFields, prices: Prices): number {
-  if (!fields.voucher_topup || fields.voucher_amount == null) return 0
+  if (!fields.voucher_topup || fields.voucher_amount == null || fields.voucher_topup_exempt) return 0
   return Math.max(0, voucherCovered(fields, prices) - fields.voucher_amount)
 }
 

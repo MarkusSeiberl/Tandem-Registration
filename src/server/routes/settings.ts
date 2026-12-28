@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify'
 import { DEFAULT_MAIL, EMAIL_RE, PAYOUT_KEYS, PRICE_KEYS } from '../config'
 import type { Config, MailConfig } from '../config'
 import { isLocal } from './isLocal'
+import { TOPUP_FREE_VALUES } from '../pricing'
 
 const MAIL_LOCAL_ONLY = 'E-Mail-Einstellungen nur am Manifest-PC änderbar'
 
@@ -77,6 +78,10 @@ export function registerSettingsRoutes(
     if ('manifestLayout' in body && body.manifestLayout !== 'table' && body.manifestLayout !== 'cards') {
       reply.code(400)
       return { error: 'manifestLayout ungültig' }
+    }
+    if ('voucherTopupFree' in body && !TOPUP_FREE_VALUES.includes(body.voucherTopupFree)) {
+      reply.code(400)
+      return { error: 'voucherTopupFree ungültig' }
     }
     for (const block of AMOUNT_BLOCKS) {
       if (!(block.field in body)) continue

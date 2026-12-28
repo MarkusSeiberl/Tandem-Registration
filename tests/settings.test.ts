@@ -322,3 +322,28 @@ test('refuses an unknown manifest layout', async () => {
   expect(cfgRef.current.manifestLayout).toBe('table')
   await app.close()
 })
+
+test('the top-up rule starts at never', async () => {
+  const { app } = testServer()
+  const get = await app.inject({ method: 'GET', url: '/api/settings' })
+  expect(get.json().voucherTopupFree).toBe('never')
+  await app.close()
+})
+
+test('stores how far back vouchers pay no top-up', async () => {
+  const { app, cfgRef } = testServer()
+  const res = await app.inject({ method: 'PUT', url: '/api/settings', payload: { voucherTopupFree: 'two_years' } })
+  expect(res.statusCode).toBe(200)
+  expect(res.json().voucherTopupFree).toBe('two_years')
+  expect(cfgRef.current.voucherTopupFree).toBe('two_years')
+  await app.close()
+})
+
+test('refuses an unknown top-up rule', async () => {
+  const { app, cfgRef } = testServer()
+  const res = await app.inject({ method: 'PUT', url: '/api/settings', payload: { voucherTopupFree: 'five' } })
+  expect(res.statusCode).toBe(400)
+  expect(res.json()).toEqual({ error: 'voucherTopupFree ungültig' })
+  expect(cfgRef.current.voucherTopupFree).toBe('never')
+  await app.close()
+})

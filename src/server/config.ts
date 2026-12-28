@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import type { TopupFree } from './pricing'
 
 // Every amount the club charges, in EUR. Kept in config.json (and editable from
 // the manifest settings screen) because the club raises prices between seasons.
@@ -67,6 +68,9 @@ export interface Config {
   mail: MailConfig
   // How the manifest's Offen list is drawn: the classic table or editable cards.
   manifestLayout: ManifestLayout
+  // How far back a voucher is dated for the club to charge no top-up for the
+  // price rise since. 'never' keeps the difference block on every voucher.
+  voucherTopupFree: TopupFree
 }
 
 export type ManifestLayout = 'table' | 'cards'
@@ -193,6 +197,7 @@ export function loadConfig(dir: string): Config {
     jumpLocation: '', backupDir: '', voucherListPath: '',
     prices: { ...DEFAULT_PRICES }, payouts: { ...DEFAULT_PAYOUTS }, mail: { ...DEFAULT_MAIL },
     manifestLayout: 'table',
+    voucherTopupFree: 'never',
   }
   try {
     const stored = JSON.parse(fs.readFileSync(p, 'utf8'))

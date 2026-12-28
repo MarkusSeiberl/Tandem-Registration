@@ -4,6 +4,7 @@
 // pointed at a different server without a rebuild. Mirrors web/guest/src/api.ts.
 
 import type { VoucherCheck, VoucherStatus } from './voucher'
+import type { TopupFree } from './pricing'
 export type { VoucherCheck } from './voucher'
 
 const API_BASE_KEY = 'apiBase'
@@ -134,6 +135,7 @@ export interface Settings {
   /** Read-only view of the mail account; the app password never comes back. */
   mail: MailSettings
   manifestLayout: ManifestLayout
+  voucherTopupFree: TopupFree
 }
 
 export interface MailSettings {

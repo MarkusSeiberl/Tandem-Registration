@@ -14,7 +14,8 @@ item once it exists, and tick the item when it is merged.
   within the last year is honoured at today's price with no difference
   warning; only older vouchers show the "Gutschein damals … Differenz" block.
   Open: which dates the year is measured between (paid date in the club's
-  list → jump date?), and whether the limit should be a setting.
+  list → jump date?), and whether the limit should be a setting. –
+  spec `docs/superpowers/specs/2026-12-28-gutschein-aufpreis-frist-design.md`
 - [ ] **Split the bill** – let a guest pay one bill with more than one
   payment method (for example part cash, part card). Open: where the split
   is entered, and how the Bar/Karte totals and the Tagesabschluss count it.

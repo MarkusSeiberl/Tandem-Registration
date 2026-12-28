@@ -82,6 +82,10 @@ beforeEach(() => {
   vi.mocked(api.masters).mockResolvedValue([])
   vi.mocked(api.flyers).mockResolvedValue([])
   vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
+  vi.mocked(api.dayTables).mockResolvedValue({
+    prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false,
+    current: { prices: SETTINGS.prices, payouts: SETTINGS.payouts },
+  })
   vi.mocked(api.shutdownAllowed).mockResolvedValue({ allowed: true })
   vi.mocked(api.shutdownApp).mockResolvedValue(undefined)
   // Default: an older server with no update routes. App's own describe block
@@ -127,6 +131,17 @@ describe('unsaved Einstellungen', () => {
     expect(window.confirm).not.toHaveBeenCalled()
     expect(await screen.findByRole('heading', { name: 'Tandemmaster' })).toBeInTheDocument()
   })
+
+  it('asks only once when the Manifest tab drops them', async () => {
+    const user = await editSettings()
+    vi.mocked(window.confirm).mockClear()
+    vi.mocked(window.confirm).mockReturnValue(true)
+
+    await user.click(screen.getByRole('button', { name: 'Manifest' }))
+
+    await screen.findByText('Keine Registrierungen für dieses Datum.')
+    expect(window.confirm).toHaveBeenCalledTimes(1)
+  })
 })
 
 // A guest's load and master, typed and then left when the operator is called
@@ -164,6 +179,17 @@ describe('unsaved detail', () => {
 
     expect(screen.queryByLabelText('Load-Nr.')).not.toBeInTheDocument()
   })
+
+  it('asks only once when Zurück leaves', async () => {
+    const user = await editDetail()
+    vi.mocked(window.confirm).mockClear()
+    vi.mocked(window.confirm).mockReturnValue(true)
+
+    await user.click(screen.getByRole('button', { name: '← Zurück' }))
+
+    await vi.waitFor(() => expect(screen.queryByLabelText('Load-Nr.')).not.toBeInTheDocument())
+    expect(window.confirm).toHaveBeenCalledTimes(1)
+  })
 })
 
 // Prices apply to every future day; an edit lost to a stray click on another
@@ -196,6 +222,17 @@ describe('unsaved Tarife', () => {
     await user.click(await adminTab(user, 'Crew'))
 
     expect(await screen.findByRole('heading', { name: 'Tandemmaster' })).toBeInTheDocument()
+  })
+
+  it('asks only once when the Manifest tab drops them', async () => {
+    const user = await editTarife()
+    vi.mocked(window.confirm).mockClear()
+    vi.mocked(window.confirm).mockReturnValue(true)
+
+    await user.click(screen.getByRole('button', { name: 'Manifest' }))
+
+    await screen.findByText('Keine Registrierungen für dieses Datum.')
+    expect(window.confirm).toHaveBeenCalledTimes(1)
   })
 
   it('does not ask when nothing is unsaved', async () => {

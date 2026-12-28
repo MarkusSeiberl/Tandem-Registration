@@ -15,18 +15,13 @@ item once it exists, and tick the item when it is merged.
   warning; only older vouchers show the "Gutschein damals … Differenz" block.
   Open: which dates the year is measured between (paid date in the club's
   list → jump date?), and whether the limit should be a setting.
-- [ ] **Bug: unsaved-changes question asked twice** – leaving the detail
-  screen (Zurück) with unsaved edits asks twice; leaving Tarife or
-  Einstellungen through the Manifest tab does the same. Cause: `setView` in
-  `web/manifest/src/App.tsx` asks, then calls `history.back()`, whose
-  `popstate` handler asks again. Fix: skip the second question once the first
-  was answered; add a test that counts the questions.
 - [ ] **Split the bill** – let a guest pay one bill with more than one
   payment method (for example part cash, part card). Open: where the split
   is entered, and how the Bar/Karte totals and the Tagesabschluss count it.
 
 ## Done
 
+- [x] Bug: unsaved-changes question asked twice (2026-12)
 - [x] Faster manifest list: edit open tandems directly on cards (2026-12) –
   spec `docs/superpowers/specs/2026-12-17-manifest-liste-direkt-bearbeiten-design.md`
 - [x] Guest photo on the Urkunde, taken on a club phone (2026-12) –

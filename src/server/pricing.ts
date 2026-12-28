@@ -118,6 +118,20 @@ export function topupExempt(datedOn: string | null | undefined, jumpDate: string
   return Number(datedOn.slice(0, 4)) >= Number(jumpDate.slice(0, 4)) - (years - 1)
 }
 
+// The exemption a row is priced with. An open row is judged by its stored
+// date and the current setting; a collected row keeps the verdict it was
+// collected under, so changing the setting later never changes money taken.
+export function resolveTopupExempt(
+  row: {
+    paid_at?: string | null; voucher_dated_on?: string | null; jump_date: string
+    voucher_topup_exempt?: number | boolean | null
+  },
+  free: TopupFree
+): 0 | 1 {
+  if (row.paid_at) return row.voucher_topup_exempt ? 1 : 0
+  return topupExempt(row.voucher_dated_on, row.jump_date, free) ? 1 : 0
+}
+
 // What the guest is charged for the price rise since the voucher was bought.
 // Zero unless the manifest ticked the box: honouring an old voucher at today's
 // price is the club's default, and turning that into money is a decision someone

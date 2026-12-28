@@ -6,7 +6,7 @@ import { validateGuest } from '../validation'
 import { SseHub } from '../sse'
 import { fillContractPdf, stampContract } from '../contractPdf'
 import {
-  computePrice, surchargeForWeight, COLLECTED_VIA, EXTRA_BOOKINGS, PAYMENT_METHODS,
+  computePrice, resolveTopupExempt, surchargeForWeight, COLLECTED_VIA, EXTRA_BOOKINGS, PAYMENT_METHODS,
   VOUCHER_SERVICES, WEIGHT_SURCHARGES,
 } from '../pricing'
 import type { Config } from '../config'
@@ -213,13 +213,13 @@ export function registerRegistrationRoutes(
 
   const ALLOWED = ['tandem_master_id', 'load_number', 'price', 'price_override',
     'payment_method', 'voucher_payment_method', 'voucher_number', 'voucher_service',
-    'voucher_topup', 'voucher_amount', 'voucher_accepted',
+    'voucher_topup', 'voucher_amount', 'voucher_accepted', 'voucher_topup_exempt',
     'extra_booking', 'weight_surcharge', 'camera_flyer_id', 'paid_at', 'notes'] as const
   // Changing any of these changes what the guest owes, so a non-overridden price
   // has to be recomputed in the same statement.
   const PRICING_FIELDS = [
     'payment_method', 'voucher_service', 'voucher_topup', 'voucher_amount', 'voucher_accepted',
-    'extra_booking', 'weight_surcharge',
+    'voucher_topup_exempt', 'extra_booking', 'weight_surcharge',
   ] as const
 
   app.patch('/api/registrations/:id', async (req, reply) => {
@@ -231,6 +231,10 @@ export function registerRegistrationRoutes(
     const paid = body.paid
     delete body.paid
     delete body.paid_at
+    // The voucher's date comes from the club's list and the exemption from the
+    // settings: both are the server's to write, never a client's.
+    delete body.voucher_dated_on
+    delete body.voucher_topup_exempt
     if (paid !== undefined && typeof paid !== 'boolean')
       return reply.code(400).send({ error: 'Kassiert-Status ungültig' })
     // null puts the row back to "no payment yet", as a guest stands after
@@ -290,6 +294,14 @@ export function registerRegistrationRoutes(
     // stamp records when the money arrived, not when someone last tapped.
     if (paid === true && !current.paid_at) body.paid_at = new Date().toISOString()
     else if (paid === false) body.paid_at = null
+
+    // An open row is judged by the current setting, and so is the save that
+    // collects it: that verdict is the one the row keeps from then on. A row that
+    // stays collected keeps its own, so a later setting never reprices money taken.
+    if (!current.paid_at || paid === false) {
+      const exempt = resolveTopupExempt({ ...current, paid_at: null }, cfgRef.current.voucherTopupFree)
+      if (exempt !== current.voucher_topup_exempt) body.voucher_topup_exempt = exempt
+    }
 
     // Honouring a rejected voucher is a decision about that one voucher. A new
     // number starts without it, unless the same save makes the call again.

@@ -44,7 +44,7 @@ test('creates registrations table with correct columns', () => {
     'camera_flyer_id', 'created_at', 'jump_date', 'paid_at',
     'notes', 'privacy_ack_at', 'voucher_redeemed_at', 'voucher_redeem_synced_at',
     'voucher_check_status', 'voucher_check_detail', 'voucher_accepted',
-    'photo_filename', 'voucher_list_service'
+    'photo_filename', 'voucher_list_service', 'voucher_dated_on', 'voucher_topup_exempt'
   ]
 
   expect(columnNames).toEqual(expectedColumns)

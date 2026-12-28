@@ -136,6 +136,14 @@ function migrate(db: Database.Database): void {
     // verdict; the manifest prefills the booking from it and warns on a mismatch.
     // NULL = no number, no list, no matching entry, or an Art that maps to nothing.
     ['voucher_list_service', 'TEXT'],
+    // The date the club list gives the row's voucher (AusstellDat, else
+    // EinzahlDat), which the top-up exemption counts from. NULL = no number,
+    // no list, no matching entry, or neither date in the list.
+    ['voucher_dated_on', 'TEXT'],
+    // Whether the row's voucher pays no top-up, as resolved from that date and
+    // the setting. Kept current on open rows, left alone once collected. NULL on
+    // a migrated row counts as not exempt, which is how it was charged.
+    ['voucher_topup_exempt', 'INTEGER'],
   ]
   for (const [name, type] of added) {
     if (!existing.has(name)) db.exec(`ALTER TABLE registrations ADD COLUMN ${name} ${type}`)

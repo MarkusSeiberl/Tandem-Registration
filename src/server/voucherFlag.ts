@@ -1,8 +1,8 @@
 import type { Database } from 'better-sqlite3'
 import type { Config } from './config'
-import { loadVoucherList, lookupVoucher } from './voucherList'
+import { loadVoucherList, lookupVoucher, voucherDatedOn } from './voucherList'
 import type { VoucherList, VoucherStatus } from './voucherList'
-import { computePrice } from './pricing'
+import { computePrice, resolveTopupExempt } from './pricing'
 import type { PricedFields, VoucherService } from './pricing'
 import { tablesForDay } from './dayTables'
 
@@ -17,20 +17,25 @@ export interface VoucherFlag {
   detail: string | null
   /** What the list's Art covers, whatever the verdict; null without a matching entry. */
   service: VoucherService | null
+  /** What the top-up exemption counts from (AusstellDat, else EinzahlDat). */
+  datedOn: string | null
 }
 
-const NO_FLAG: VoucherFlag = { status: null, detail: null, service: null }
-const NO_FLAG_ROW = { voucher_check_status: null, voucher_check_detail: null, voucher_list_service: null }
+const NO_FLAG: VoucherFlag = { status: null, detail: null, service: null, datedOn: null }
+const NO_FLAG_ROW = {
+  voucher_check_status: null, voucher_check_detail: null, voucher_list_service: null, voucher_dated_on: null,
+}
 
 export function flagFor(list: VoucherList, number: string): VoucherFlag {
   const { status, entry } = lookupVoucher(list, number)
   const service = entry?.service ?? null
-  if (status === 'ok') return { status: null, detail: null, service }
+  const datedOn = voucherDatedOn(entry)
+  if (status === 'ok') return { status: null, detail: null, service, datedOn }
   if (status === 'redeemed') {
-    return { status, detail: entry?.redeemedAt?.toISOString().slice(0, 10) ?? null, service }
+    return { status, detail: entry?.redeemedAt?.toISOString().slice(0, 10) ?? null, service, datedOn }
   }
-  if (status === 'cancelled') return { status, detail: entry?.paidText ?? null, service }
-  return { status, detail: null, service }
+  if (status === 'cancelled') return { status, detail: entry?.paidText ?? null, service, datedOn }
+  return { status, detail: null, service, datedOn }
 }
 
 interface FlaggableRow {
@@ -41,13 +46,33 @@ interface FlaggableRow {
   voucher_check_status: string | null
   voucher_check_detail: string | null
   voucher_list_service: string | null
+  voucher_dated_on: string | null
 }
 
-function store(db: Database, id: number, flag: VoucherFlag): void {
+function store(db: Database, cfg: Config, id: number, flag: VoucherFlag): number | null {
   db.prepare(`UPDATE registrations
     SET voucher_check_status=@status, voucher_check_detail=@detail,
-      voucher_list_service=@service WHERE id=@id`)
+      voucher_list_service=@service, voucher_dated_on=@datedOn WHERE id=@id`)
     .run({ id, ...flag })
+  return syncTopupExempt(db, cfg, id)
+}
+
+/**
+ * Resolves an open row's top-up exemption again from its stored date and the
+ * current setting; a collected row keeps the one it was collected under.
+ * Returns the row's exemption, or null when the row is gone. The caller
+ * reprices.
+ */
+export function syncTopupExempt(db: Database, cfg: Config, id: number): number | null {
+  const row = db.prepare(
+    'SELECT paid_at, voucher_dated_on, jump_date, voucher_topup_exempt FROM registrations WHERE id=?'
+  ).get(id) as Parameters<typeof resolveTopupExempt>[0] | undefined
+  if (!row) return null
+  const exempt = resolveTopupExempt(row, cfg.voucherTopupFree)
+  if (exempt !== row.voucher_topup_exempt) {
+    db.prepare('UPDATE registrations SET voucher_topup_exempt=? WHERE id=?').run(exempt, id)
+  }
+  return exempt
 }
 
 /**
@@ -93,9 +118,10 @@ export async function refreshVoucherFlags<T extends FlaggableRow>(
   // price is computed from it: a list nobody consults rejects nothing.
   if (!path) {
     return rows.map((row) => {
-      if (live.includes(row) && (row.voucher_check_status !== null || row.voucher_list_service !== null)) {
-        store(db, row.id, NO_FLAG)
-        return { ...row, ...NO_FLAG_ROW, price: reprice(db, cfg, row.id) }
+      if (live.includes(row) && (row.voucher_check_status !== null || row.voucher_list_service !== null ||
+          row.voucher_dated_on !== null)) {
+        const exempt = store(db, cfg, row.id, NO_FLAG)
+        return { ...row, ...NO_FLAG_ROW, voucher_topup_exempt: exempt, price: reprice(db, cfg, row.id) }
       }
       return { ...row, ...NO_FLAG_ROW }
     })
@@ -117,11 +143,12 @@ export async function refreshVoucherFlags<T extends FlaggableRow>(
       voucher_check_status: flag.status,
       voucher_check_detail: flag.detail,
       voucher_list_service: flag.service,
+      voucher_dated_on: flag.datedOn,
     }
     if (flag.status !== row.voucher_check_status || flag.detail !== row.voucher_check_detail ||
-      flag.service !== row.voucher_list_service) {
-      store(db, row.id, flag)
-      return { ...row, ...verdict, price: reprice(db, cfg, row.id) }
+      flag.service !== row.voucher_list_service || flag.datedOn !== row.voucher_dated_on) {
+      const exempt = store(db, cfg, row.id, flag)
+      return { ...row, ...verdict, voucher_topup_exempt: exempt, price: reprice(db, cfg, row.id) }
     }
     return { ...row, ...verdict }
   })
@@ -138,6 +165,6 @@ export async function refreshVoucherFlag(
   number: string | null
 ): Promise<void> {
   const path = cfg.voucherListPath?.trim()
-  store(db, id, !number || !path ? NO_FLAG : flagFor(await loadVoucherList(path), number))
+  store(db, cfg, id, !number || !path ? NO_FLAG : flagFor(await loadVoucherList(path), number))
   reprice(db, cfg, id)
 }

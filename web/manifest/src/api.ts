@@ -109,6 +109,11 @@ export interface Registration {
   voucher_check_detail: string | null
   // The service the club list's Art names for the number, whatever the verdict.
   voucher_list_service: VoucherService | null
+  // The date the club list gives the voucher (AusstellDat, else EinzahlDat),
+  // and whether the server resolved it as paying no top-up. Both written by
+  // the server only; a collected row keeps the exemption it was collected under.
+  voucher_dated_on: string | null
+  voucher_topup_exempt: number | null
   // 1 when the operator honours a voucher the list rejects; only then does a
   // rejected voucher take anything off the bill.
   voucher_accepted: number

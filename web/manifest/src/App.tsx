@@ -65,6 +65,9 @@ function App() {
     discardQuestion.current = dirty ? DISCARD_DETAIL : null
   }, [])
   const mayLeave = () => discardQuestion.current === null || window.confirm(discardQuestion.current)
+  // Set by setView when it has already asked and then goes back through the
+  // history: the popstate that follows must not ask the same question again.
+  const leaveAnswered = useRef(false)
 
   // The browser's back button always leads to the manifest. Leaving the list
   // pushes a single history entry; moving on between other views replaces it,
@@ -75,8 +78,10 @@ function App() {
     if (next === 'list') {
       // Pop our own entry rather than leaving it behind: the popstate handler
       // below then performs the switch, and back from the list leaves the app.
-      if (away) window.history.back()
-      else { setSelected(null); setViewState('list') }
+      if (away) {
+        leaveAnswered.current = true
+        window.history.back()
+      } else { setSelected(null); setViewState('list') }
       return
     }
     if (away) window.history.replaceState(AWAY_FROM_LIST, '')
@@ -89,9 +94,11 @@ function App() {
     if (window.history.state === AWAY_FROM_LIST) window.history.replaceState(null, '')
     function onPopState() {
       if (window.history.state === AWAY_FROM_LIST) return
+      const answered = leaveAnswered.current
+      leaveAnswered.current = false
       // The browser has already gone back; staying means putting the entry
       // that back just removed in place again.
-      if (!mayLeave()) {
+      if (!answered && !mayLeave()) {
         window.history.pushState(AWAY_FROM_LIST, '')
         return
       }

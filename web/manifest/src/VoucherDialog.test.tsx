@@ -78,7 +78,7 @@ function makeCheck(overrides: Partial<VoucherCheck> = {}): VoucherCheck {
     service: 'jump',
     isAddOn: false,
     redeemedAt: null,
-    error: null,
+    datedOn: null, error: null,
     ...overrides,
   }
 }

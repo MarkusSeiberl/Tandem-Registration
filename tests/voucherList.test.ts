@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { normaliseVoucherNumber, serviceFromArt } from '../src/server/voucherList'
+import { normaliseVoucherNumber, serviceFromArt, voucherDatedOn } from '../src/server/voucherList'
 
 test('the same voucher written three ways normalises to one key', () => {
   const canonical = normaliseVoucherNumber('26-001')
@@ -276,4 +276,13 @@ test('a workbook where no sheet has the columns still names what is missing', as
     { name: 'Adressen', rows: [], headers: ['Name', 'Ort'] },
   ])
   await expect(readVoucherList(file)).rejects.toThrow(/LfdNr/)
+})
+
+test('a voucher is dated by AusstellDat, else EinzahlDat, else not at all', () => {
+  const issued = new Date(Date.UTC(2025, 11, 20))
+  const paid = new Date(Date.UTC(2026, 0, 8))
+  expect(voucherDatedOn({ issuedAt: issued, paidAt: paid })).toBe('2025-12-20')
+  expect(voucherDatedOn({ issuedAt: null, paidAt: paid })).toBe('2026-01-08')
+  expect(voucherDatedOn({ issuedAt: null, paidAt: null })).toBeNull()
+  expect(voucherDatedOn(null)).toBeNull()
 })

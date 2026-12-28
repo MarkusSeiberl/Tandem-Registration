@@ -1316,7 +1316,7 @@ describe('List', () => {
       vi.mocked(api.checkVoucher).mockResolvedValue({
         configured: false, readable: false, status: null, number: null, paidAt: null,
         paidText: null, amount: null, art: null, service: null, isAddOn: false,
-        redeemedAt: null, error: null,
+        redeemedAt: null, datedOn: null, error: null,
       })
       const row = makeRow({
         id: 1, first_name: 'Anna', last_name: 'Muster', price: 0,

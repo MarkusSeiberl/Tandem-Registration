@@ -177,7 +177,7 @@ describe('rowRules', () => {
     const check: VoucherCheck = {
       configured: true, readable: true, status: 'ok', number: '26-001', paidAt: '2026-01-14',
       paidText: null, amount: 355, art: 'Tandem + Video', service: 'jump_video', isAddOn: false,
-      redeemedAt: null, error: null,
+      redeemedAt: null, datedOn: null, error: null,
     }
     expect(amountFromCheck(check, 200)).toBe(355)
     // A readable list that does not know the number names no amount, and

@@ -652,7 +652,7 @@ describe('Detail', () => {
   const OK_CHECK = {
     configured: true, readable: true, status: 'ok' as const, number: '26-001',
     paidAt: '2026-01-14', paidText: null, amount: 355, art: 'Tandem + Video',
-    service: 'jump_video' as const, isAddOn: false, redeemedAt: null, error: null,
+    service: 'jump_video' as const, isAddOn: false, redeemedAt: null, datedOn: null, error: null,
   }
 
   async function typeVoucherNumber(user: ReturnType<typeof userEvent.setup>, number: string) {
@@ -1056,7 +1056,7 @@ describe('Detail — money state and safeguards', () => {
   const CANCELLED_CHECK = {
     configured: true, readable: true, status: 'cancelled' as const, number: '26-004',
     paidAt: null, paidText: 'STORNO', amount: 270, art: 'Tandem',
-    service: 'jump' as const, isAddOn: false, redeemedAt: null, error: null,
+    service: 'jump' as const, isAddOn: false, redeemedAt: null, datedOn: null, error: null,
   }
 
   beforeEach(() => {

@@ -16,6 +16,8 @@ export interface VoucherCheck {
   service: VoucherService | null
   isAddOn: boolean
   redeemedAt: string | null
+  /** What the top-up exemption counts from (AusstellDat, else EinzahlDat). */
+  datedOn: string | null
   error: string | null
 }
 

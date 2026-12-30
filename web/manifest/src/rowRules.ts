@@ -68,7 +68,9 @@ export function pricedFieldsOf(e: RowEdit, verdict: string | null): PricedFields
   const showVoucherNumber = showsVoucher(e)
   return {
     payment_method: e.paymentMethod,
-    voucher_service: showVoucherNumber ? e.voucherService : null,
+    // No service yet counts as Sprung, the least a voucher covers, as the server
+    // stores it.
+    voucher_service: showVoucherNumber ? e.voucherService || 'jump' : null,
     extra_booking: e.extraBooking,
     weight_surcharge: e.weightSurcharge,
     voucher_topup: showVoucherNumber && e.voucherTopup,

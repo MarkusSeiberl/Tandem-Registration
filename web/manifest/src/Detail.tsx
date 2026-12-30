@@ -596,16 +596,18 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
               <label className="field">
                 Gutschein-Leistung
+                {/* No empty choice: every voucher covers the jump at least, and
+                    one nobody picked a service for is Sprung (or the list's Art)
+                    on the server too. */}
                 <select
                   name="voucher_service"
-                  value={voucherService}
+                  value={voucherService || 'jump'}
                   onChange={(e) => {
-                    const next = withVoucherService(edit, e.target.value as VoucherService | '')
+                    const next = withVoucherService(edit, e.target.value as VoucherService)
                     edited(setVoucherService)(next.voucherService)
                     setExtraBooking(next.extraBooking)
                   }}
                 >
-                  <option value="">— auswählen —</option>
                   {VOUCHER_SERVICES.map((v) => (
                     <option key={v.value} value={v.value}>
                       {v.label}

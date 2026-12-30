@@ -1312,15 +1312,6 @@ col.col-action { width: 140px; }
   border-bottom-color: var(--ticket-line-hover);
 }
 
-/* Picks as round pills: navy when picked, an outline when not. The pick in
-   words stands beside them. */
-.open-card-pills {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 44px;
-}
-
 .open-card .segmented {
   display: flex;
   gap: 8px;
@@ -1363,18 +1354,6 @@ col.col-action { width: 140px; }
   outline-offset: 2px;
 }
 
-/* Video + Foto: two pictures in a stretched circle. */
-.video-photo-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.open-card .segmented-option:has(.video-photo-icon) {
-  width: 64px;
-  padding: 0;
-}
-
 /* Zahlung on the stub: two pills sharing its width, in words. */
 .open-card-payment .segmented {
   width: 100%;
@@ -1387,13 +1366,6 @@ col.col-action { width: 140px; }
 .open-card .segmented-text {
   font-size: 16px;
   font-weight: 600;
-}
-
-.open-card-current {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--ticket-ink);
-  white-space: nowrap;
 }
 
 .open-card-error {

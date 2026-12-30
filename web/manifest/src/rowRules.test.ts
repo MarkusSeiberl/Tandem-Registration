@@ -60,6 +60,11 @@ function dueFor(row: Registration, edit = editOf(row)): number {
 }
 
 describe('rowRules', () => {
+  it('prices a voucher without a service as the jump, the least a voucher covers', () => {
+    const row = makeRegistration({ payment_method: 'voucher', voucher_number: '26-001', voucher_service: null })
+    expect(dueFor(row)).toBe(0)
+  })
+
   it('patchOf matches what the detail screen sends', () => {
     const voucherRow = makeRegistration({
       tandem_master_id: 3, load_number: 4, payment_method: 'voucher',

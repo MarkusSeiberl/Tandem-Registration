@@ -335,6 +335,17 @@ describe('Detail', () => {
     expect(screen.getByLabelText(/Gutschein-Leistung/)).toBeInTheDocument()
   })
 
+  it('offers no empty voucher service: a voucher covers the jump at least', async () => {
+    const user = userEvent.setup()
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    await user.selectOptions(screen.getByLabelText('Zahlungsart'), 'voucher')
+    const service = screen.getByLabelText(/Gutschein-Leistung/) as HTMLSelectElement
+    expect([...service.options].map((o) => o.value)).toEqual(['jump', 'jump_video', 'jump_video_photo'])
+    expect(service).toHaveDisplayValue('Sprung')
+  })
+
   it('asks for a Kameraflieger when only the voucher covers the video', async () => {
     const user = userEvent.setup()
     renderDetail()

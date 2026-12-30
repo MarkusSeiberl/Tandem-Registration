@@ -23,6 +23,8 @@ function Harness({ start, onChange }: { start: ServiceLevel; onChange?: (l: Serv
 
 const video = () => screen.getByRole('checkbox', { name: /Video/ })
 const photo = () => screen.getByRole('checkbox', { name: /Foto/ })
+// The line under the chips, read out when it changes.
+const note = () => document.querySelector('.service-chips-note[aria-live="polite"]')
 
 describe('ServiceChips', () => {
   it('is a group named by its label, with the chips\' prices', () => {
@@ -51,14 +53,14 @@ describe('ServiceChips', () => {
     render(<Harness start={start} onChange={onChange} />)
     await userEvent.click(chip === 'Video' ? video() : photo())
     expect(onChange).toHaveBeenCalledWith(level)
-    expect(screen.getByRole('status')).toHaveTextContent(message)
+    expect(note()).toHaveTextContent(message)
   })
 
   it('drops the message on the next click', async () => {
     render(<Harness start={2} />)
     await userEvent.click(video())
     await userEvent.click(video())
-    expect(screen.getByRole('status')).toHaveTextContent('')
+    expect(note()).toHaveTextContent('')
   })
 
   it('shows no prices before the day\'s table is in', () => {

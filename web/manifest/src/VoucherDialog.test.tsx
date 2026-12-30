@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import VoucherDialog from './VoucherDialog'
 import * as api from './api'
@@ -234,6 +234,18 @@ describe('VoucherDialog', () => {
     expect(patch).not.toHaveBeenCalled()
   })
 
+  it('picks what the voucher covers with the Video and Foto chips', async () => {
+    const user = userEvent.setup()
+    checkVoucher.mockResolvedValue(makeCheck())
+    renderDialog(makeRow())
+
+    const chips = screen.getByRole('group', { name: 'Gutschein-Zusatzleistung' })
+    expect(within(chips).getByRole('checkbox', { name: /^Video/ })).not.toBeChecked()
+    await user.click(within(chips).getByRole('checkbox', { name: /^Foto/ }))
+
+    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ voucher_service: 'jump_video_photo' }))
+  })
+
   it('closes without saving anything pending', async () => {
     const user = userEvent.setup()
     checkVoucher.mockResolvedValue(makeCheck({ amount: 200 }))
@@ -256,7 +268,7 @@ describe('VoucherDialog', () => {
       const user = userEvent.setup()
       const { onClose } = renderDialog(cashRow())
 
-      await user.selectOptions(screen.getByRole('combobox'), 'jump')
+      await user.click(screen.getByRole('checkbox', { name: /^Video/ }))
       await user.click(screen.getByRole('button', { name: 'Schließen' }))
 
       expect(onClose).toHaveBeenCalledTimes(1)
@@ -276,7 +288,9 @@ describe('VoucherDialog', () => {
 
     it('the number makes it a voucher, keeping Bar for the rest', async () => {
       const user = userEvent.setup()
-      renderDialog(cashRow())
+      // With a video booked, the voucher (Sprung until the list says more)
+      // leaves something to pay, and Bar stays for it.
+      renderDialog({ ...cashRow(), extra_booking: 'video', price: 359 })
 
       await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001{Enter}')
 
@@ -290,13 +304,13 @@ describe('VoucherDialog', () => {
       const user = userEvent.setup()
       renderDialog(cashRow())
 
-      await user.selectOptions(screen.getByRole('combobox'), 'jump')
+      await user.click(screen.getByRole('checkbox', { name: /^Video/ }))
       expect(patch).not.toHaveBeenCalled()
       await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001{Enter}')
 
       expect(patch).toHaveBeenCalledTimes(1)
       expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({
-        payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+        payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump_video',
       }))
     })
 

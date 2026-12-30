@@ -1,12 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import type {
-  CollectedVia, ExtraBooking, ManifestPatch, Prices, Registration, StammdatenItem, VoucherService,
+  CollectedVia, ManifestPatch, Prices, Registration, StammdatenItem,
   WeightSurcharge,
 } from './api'
 import CheckIcon from './CheckIcon'
 import {
-  JumpIcon, VideoIcon, VideoPhotoIcon, VoucherIcon,
+  VoucherIcon,
 } from './ChoiceIcons'
 import CloseIcon from './CloseIcon'
 import Avatar from './Avatar'
@@ -14,7 +14,7 @@ import ChipSelect from './ChipSelect'
 import type { ChipGroup } from './ChipSelect'
 import { crewGroups } from './CrewSelect'
 import {
-  EXTRA_BOOKINGS, VOUCHER_SERVICES, WEIGHT_SURCHARGES, paymentLabel, voucherServiceLabel,
+  WEIGHT_SURCHARGES, paymentLabel, voucherServiceLabel,
 } from './labels'
 import { collectedVia, formatEuro, surchargeForWeight } from './pricing'
 import {
@@ -23,6 +23,9 @@ import {
 } from './rowRules'
 import type { RowEdit } from './rowRules'
 import SegmentedPicker from './SegmentedPicker'
+import ServiceChips, {
+  BOOKING_OF_LEVEL, VOUCHER_OF_LEVEL, levelOfBooking, levelOfVoucher,
+} from './ServiceChips'
 import type { SegmentOption } from './SegmentedPicker'
 import type { RowSaver } from './useRowSaver'
 import WarnIcon from './WarnIcon'
@@ -45,22 +48,6 @@ export interface OpenCardProps {
   busy: boolean
 }
 
-// The service pills' choices, each with its picture. Leistung is worded as
-// Gutschein-Leistung beside it (Sprung, Sprung+Video, Sprung+Video+Foto), so
-// what is booked and what the voucher covers read alike; the detail screen,
-// the table and the export keep the booking's own words.
-const BOOKING_ICONS: Record<ExtraBooking, ReactNode> = {
-  none: <JumpIcon />, video: <VideoIcon />, video_photo: <VideoPhotoIcon />,
-}
-const BOOKING_AS_SERVICE: Record<ExtraBooking, VoucherService> = {
-  none: 'jump', video: 'jump_video', video_photo: 'jump_video_photo',
-}
-const BOOKING_CHOICES: SegmentOption<ExtraBooking>[] = EXTRA_BOOKINGS.map((b) => ({
-  value: b.value,
-  label: voucherServiceLabel(BOOKING_AS_SERVICE[b.value]),
-  icon: BOOKING_ICONS[b.value],
-}))
-
 // Where the money goes: the whole bill, or with a voucher whatever it leaves
 // to pay. In words: the two short ones read faster than any picture of cash.
 // The voucher itself is its own chip.
@@ -68,14 +55,6 @@ const TILL_CHOICES: SegmentOption<CollectedVia>[] = [
   { value: 'cash', label: paymentLabel('cash') },
   { value: 'card', label: paymentLabel('card') },
 ]
-
-// What a voucher covers, drawn like the booking it stands under: Sprung is
-// nur Sprung, Sprung+Video is Video, and so on.
-const VOUCHER_ICONS: Record<VoucherService, ReactNode> = {
-  jump: <JumpIcon />, jump_video: <VideoIcon />, jump_video_photo: <VideoPhotoIcon />,
-}
-const VOUCHER_CHOICES: SegmentOption<VoucherService>[] =
-  VOUCHER_SERVICES.map((v) => ({ ...v, icon: VOUCHER_ICONS[v.value] }))
 
 // A crew chip and its menu entries carry the person's initials; nobody picked
 // is the empty circle.
@@ -135,8 +114,8 @@ function cellsOf(fields: ManifestPatch): Set<string> {
   if ('tandem_master_id' in fields) cells.add('Tandemmaster')
   if ('camera_flyer_id' in fields) cells.add('Kamera')
   if ('weight_surcharge' in fields) cells.add('Zuschlag')
-  if ('extra_booking' in fields) cells.add('Leistung')
-  if ('voucher_service' in fields && !aboutVoucher) cells.add('Gutschein-Leistung')
+  if ('extra_booking' in fields) cells.add('Zusatzleistung')
+  if ('voucher_service' in fields && !aboutVoucher) cells.add('Gutschein-Zusatzleistung')
   if ('voucher_payment_method' in fields && !aboutVoucher) cells.add('Zahlung')
   if ('payment_method' in fields) cells.add(aboutVoucher ? 'Gutschein' : 'Zahlung')
   else if (aboutVoucher) cells.add('Gutschein')
@@ -273,10 +252,6 @@ export default function OpenCard({
       {control}
     </div>
   )
-  // The pick in words beside a row of picture pills, as on the ticket; the
-  // pills carry it as their names, so it is drawn only.
-  const current = (text: string | undefined) =>
-    text ? <span className="open-card-current" aria-hidden="true">{text}</span> : null
 
   // A ticket: the passenger and the flight on the left, and behind the
   // perforation the stub with what is owed, the till and Kassieren. The stub
@@ -411,34 +386,30 @@ export default function OpenCard({
         </div>
 
         <div className="open-card-services">
-          {cell('open-card-booking', 'Leistung', (
-            <div className="open-card-pills">
-              <SegmentedPicker
-                label="Leistung"
-                value={shown.extraBooking}
-                options={BOOKING_CHOICES}
-                disabled={locked}
-                onChange={(v) => save({ ...shown, extraBooking: v })}
-              />
-              {current(BOOKING_CHOICES.find((o) => o.value === shown.extraBooking)?.label)}
-            </div>
+          {/* Video and Foto as chips with their prices; no chip is the jump
+              alone. The label above is drawn, the chips' legend names them. */}
+          {cell('open-card-booking', 'Zusatzleistung', (
+            <ServiceChips
+              label="Zusatzleistung"
+              hideLegend
+              level={levelOfBooking(shown.extraBooking)}
+              prices={prices}
+              disabled={locked}
+              onChange={(l) => save({ ...shown, extraBooking: BOOKING_OF_LEVEL[l] })}
+            />
           ))}
-          {/* The voucher's service, only when paying by voucher. Beside Leistung,
-              with the same pictures: what is booked next to what the voucher
-              covers. Clicking the picked one again clears it, as the dropdown's
-              empty option did. */}
-          {voucher && cell('open-card-voucher-service', 'Gutschein-Leistung', (
-            <div className="open-card-pills">
-              <SegmentedPicker
-                label="Gutschein-Leistung"
-                value={shown.voucherService}
-                options={VOUCHER_CHOICES}
-                disabled={locked}
-                onChange={(v) => save(withVoucherService(shown, v))}
-                onClear={() => save(withVoucherService(shown, ''))}
-              />
-              {current(VOUCHER_CHOICES.find((o) => o.value === shown.voucherService)?.label)}
-            </div>
+          {/* What the voucher covers on top of the jump, only when paying by
+              voucher, beside the booking and drawn alike. Every voucher covers
+              the jump at least, so no chip means Sprung. */}
+          {voucher && cell('open-card-voucher-service', 'Gutschein-Zusatzleistung', (
+            <ServiceChips
+              label="Gutschein-Zusatzleistung"
+              hideLegend
+              level={levelOfVoucher(shown.voucherService)}
+              prices={prices}
+              disabled={locked}
+              onChange={(l) => save(withVoucherService(shown, VOUCHER_OF_LEVEL[l]))}
+            />
           ))}
         </div>
 

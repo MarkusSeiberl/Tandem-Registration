@@ -78,7 +78,7 @@ export default function ServiceChips({
           {price(prices ? prices.video_photo - prices.video : undefined)}
         </label>
       </div>
-      <p role="status" className="service-chips-note">{message}</p>
+      <p aria-live="polite" className="service-chips-note">{message}</p>
     </fieldset>
   )
 }

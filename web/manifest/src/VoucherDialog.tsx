@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import type { ManifestPatch, Prices, Registration, VoucherService } from './api'
-import { VOUCHER_SERVICES } from './labels'
+import type { ManifestPatch, Prices, Registration } from './api'
+import ServiceChips, { VOUCHER_OF_LEVEL, levelOfVoucher } from './ServiceChips'
 import { REJECTED_VOUCHER_STATUSES, formatEuro, voucherCovered, voucherValue } from './pricing'
 import {
   amountFromCheck, editOf, exemptOf, fieldsToSave, pricedFieldsOf, verdictOf, withVoucherNumber, withVoucherService,
@@ -210,21 +210,18 @@ export default function VoucherDialog({ row, prices, topupFree, save, onClose, e
         </div>
       </div>
 
-      <label className="field">
-        Gutschein-Leistung
-        <select
-          name="voucher_service"
-          value={shown.voucherService}
+      {/* What the voucher covers on top of the jump, as the cards pick it.
+          Every voucher covers the jump at least, so no chip means Sprung. */}
+      <div className="field">
+        <ServiceChips
+          label="Gutschein-Zusatzleistung"
+          level={levelOfVoucher(shown.voucherService)}
+          prices={prices}
           disabled={locked}
-          onChange={(e) => send(withVoucherService(shown, e.target.value as VoucherService | ''))}
-        >
-          <option value="">— auswählen —</option>
-          {VOUCHER_SERVICES.map((v) => (
-            <option key={v.value} value={v.value}>{v.label}</option>
-          ))}
-        </select>
+          onChange={(l) => send(withVoucherService(shown, VOUCHER_OF_LEVEL[l]))}
+        />
         <span className="field-hint">Was der Gutschein abdeckt. Wird vom Preis abgezogen.</span>
-      </label>
+      </div>
 
       {redemptionLine && <p className="field-hint">{redemptionLine}</p>}
 

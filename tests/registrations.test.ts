@@ -510,10 +510,10 @@ test('a guest who brings a voucher arrives on the voucher payment method', async
 
   expect(row.voucher_number).toBe('GS-2026-0042')
   expect(row.payment_method).toBe('voucher')
-  // The covered service is still the operator's decision, so nothing is taken
-  // off the bill yet: the row starts at the plain jump price.
-  expect(row.voucher_service).toBeNull()
-  expect(row.price).toBe(270)
+  // A voucher covers at least the jump, and without a list that is all it is
+  // known to cover: the jump comes off the bill at once.
+  expect(row.voucher_service).toBe('jump')
+  expect(row.price).toBe(0)
   await app.close()
 })
 

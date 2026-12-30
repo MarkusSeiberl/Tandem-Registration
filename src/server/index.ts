@@ -15,7 +15,7 @@ import { registerShutdownRoutes } from './routes/shutdown'
 import { registerUpdateRoutes } from './routes/update'
 import type { UpdateControls } from './routes/update'
 import { registerSettingsRoutes } from './routes/settings'
-import { resolveOpenRows } from './voucherFlag'
+import { resolveOpenRows, settleVoucherServices } from './voucherFlag'
 import { registerBackupRoutes } from './routes/backup'
 import { registerVoucherRoutes } from './routes/voucher'
 import { registerPickPathRoutes } from './routes/pickPath'
@@ -47,6 +47,9 @@ export function buildServer(
   // Where the guests' photos live; main.ts passes a folder beside the database.
   photosDir: string = path.join(os.tmpdir(), 'tandem-fotos'),
 ): FastifyInstance {
+  // Open voucher rows from before every voucher covered at least the jump get
+  // their service now, so the first list already prices them so.
+  settleVoucherServices(db, cfgRef.current)
   const app = Fastify({ bodyLimit: 5 * 1024 * 1024 }) // signatures
   const sse = new SseHub()
   app.get('/api/health', async () => ({ ok: true }))

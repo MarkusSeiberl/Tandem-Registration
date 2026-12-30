@@ -69,11 +69,11 @@ test('a rejected voucher still gets its service but takes nothing off', async ()
   await app.close()
 })
 
-test('an add-on or unmapped Art leaves the field empty', async () => {
+test('an add-on or unmapped Art leaves the voucher on Sprung', async () => {
   const { app } = await setup()
   for (const number of ['26-005', '26-006']) {
     const r = await row(app, await register(app, number))
-    expect(r.voucher_service).toBeNull()
+    expect(r.voucher_service).toBe('jump')
     expect(r.extra_booking).toBe('none')
   }
   await app.close()
@@ -95,12 +95,12 @@ test('a new number fills an empty service', async () => {
   await app.close()
 })
 
-test('a corrected number keeps the first service', async () => {
+test('a corrected number takes the new number\'s Art', async () => {
   const { app } = await setup()
   const id = await register(app, '26-001')
   await patch(app, id, { voucher_number: '26-002' })
   const r = await row(app, id)
-  expect(r.voucher_service).toBe('jump_video')
+  expect(r.voucher_service).toBe('jump')
   expect(r.voucher_list_service).toBe('jump')
   await app.close()
 })
@@ -108,14 +108,14 @@ test('a corrected number keeps the first service', async () => {
 test('a collected row is not filled', async () => {
   const { app, cfgRef } = await setup()
   const listPath = cfgRef.current.voucherListPath
-  // Registered with a voucher while the list cannot be read, so the row is a
-  // voucher row with no service when it is collected.
+  // Registered with a voucher while the list cannot be read, so the row is
+  // collected on Sprung, the least a voucher covers.
   cfgRef.current.voucherListPath = 'C:/does/not/exist.xlsx'
   const id = await register(app, '26-001')
   await patch(app, id, { paid: true })
   cfgRef.current.voucherListPath = listPath
-  await patch(app, id, { voucher_number: '26-002' })
-  expect((await row(app, id)).voucher_service).toBeNull()
+  await patch(app, id, { voucher_number: '26-007' })
+  expect((await row(app, id)).voucher_service).toBe('jump')
   await app.close()
 })
 
@@ -131,7 +131,7 @@ test('a row collected while the list loads is not filled', async () => {
   db.prepare("UPDATE registrations SET paid_at='2026-07-09T12:00:00.000Z' WHERE id=?").run(id)
   expect(await pending).toBe(false)
   const r = await row(app, id)
-  expect(r.voucher_service).toBeNull()
+  expect(r.voucher_service).toBe(before.voucher_service)
   expect(r.price).toBe(before.price)
   await app.close()
 })
@@ -165,7 +165,7 @@ test('a missing list does not fail the registration', async () => {
     cfgRef.current.voucherListPath = voucherListPath
     const res = await app.inject({ method: 'POST', url: '/api/registrations', payload: validBody('26-001') })
     expect(res.statusCode).toBe(201)
-    expect((await row(app, res.json().id)).voucher_service).toBeNull()
+    expect((await row(app, res.json().id)).voucher_service).toBe('jump')
     await app.close()
   }
 })

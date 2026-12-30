@@ -12,7 +12,7 @@ import {
 import type { Config } from '../config'
 import { dayIsFrozen, repriceDay, startDay, tablesForDay } from '../dayTables'
 import { today } from '../day'
-import { refreshVoucherFlag, refreshVoucherFlags } from '../voucherFlag'
+import { refreshVoucherFlag, refreshVoucherFlags, resolvedService } from '../voucherFlag'
 import { prefillVoucherService } from '../voucherPrefill'
 import { deletePhotoFile } from '../photos'
 
@@ -100,12 +100,12 @@ export function registerRegistrationRoutes(
       (first_name,last_name,gender,age,height_cm,weight_kg,
        street,postal_code,city,email,phone,contract_pdf_filename,
        accepted_terms,privacy_ack_at,created_at,jump_date,
-       voucher_number,payment_method,
+       voucher_number,payment_method,voucher_service,voucher_service_chosen,
        extra_booking,weight_surcharge,price,price_override)
       VALUES (@first_name,@last_name,@gender,@age,@height_cm,@weight_kg,
        @street,@postal_code,@city,@email,@phone,
        @contract_pdf_filename,1,@privacy_ack_at,@created_at,@jump_date,
-       @voucher_number,@payment_method,
+       @voucher_number,@payment_method,@voucher_service,0,
        'none',@weight_surcharge,@price,0)`)
       .run({
         ...v, contract_pdf_filename: filename, created_at: new Date().toISOString(),
@@ -117,15 +117,20 @@ export function registerRegistrationRoutes(
         // pay, so the row reaches the manifest on that method with the list's
         // verdict already beside the field. It is not binding: paying cash
         // after all is one select away, and the manifest clears the number with
-        // it. The price is untouched either way — voucherCovered needs a
-        // voucher_service, and choosing that stays the operator's job.
+        // it. A voucher covers at least the jump, so it starts on Sprung and
+        // is priced so; the prefill below puts the list's Art in its place.
         //
         // Both are named explicitly because `...v` carries voucher_number only
         // when the guest sent one, and better-sqlite3 refuses a statement whose
         // named parameter has no value at all.
         voucher_number: v.voucher_number ?? null,
         payment_method: v.voucher_number ? 'voucher' : null,
-        price: computePrice({ weight_surcharge: weightSurcharge }, dayPrices),
+        voucher_service: v.voucher_number ? 'jump' : null,
+        price: computePrice({
+          weight_surcharge: weightSurcharge,
+          payment_method: v.voucher_number ? 'voucher' : null,
+          voucher_service: v.voucher_number ? 'jump' : null,
+        }, dayPrices),
       })
     // Awaited so the manifest's first load already shows the service; a missing
     // or locked list must not fail a registration that is already stored.
@@ -216,7 +221,7 @@ export function registerRegistrationRoutes(
 
   const ALLOWED = ['tandem_master_id', 'load_number', 'price', 'price_override',
     'payment_method', 'voucher_payment_method', 'voucher_number', 'voucher_service',
-    'voucher_topup', 'voucher_amount', 'voucher_accepted', 'voucher_topup_exempt',
+    'voucher_topup', 'voucher_amount', 'voucher_accepted', 'voucher_topup_exempt', 'voucher_service_chosen',
     'extra_booking', 'weight_surcharge', 'camera_flyer_id', 'paid_at', 'notes'] as const
   // Changing any of these changes what the guest owes, so a non-overridden price
   // has to be recomputed in the same statement.
@@ -238,6 +243,8 @@ export function registerRegistrationRoutes(
     // settings: both are the server's to write, never a client's.
     delete body.voucher_dated_on
     delete body.voucher_topup_exempt
+    // Whether the service was picked follows from the save itself, below.
+    delete body.voucher_service_chosen
     if (paid !== undefined && typeof paid !== 'boolean')
       return reply.code(400).send({ error: 'Kassiert-Status ungültig' })
     // null puts the row back to "no payment yet", as a guest stands after
@@ -285,6 +292,23 @@ export function registerRegistrationRoutes(
 
     const current = db.prepare('SELECT * FROM registrations WHERE id=?').get(id) as any
     if (!current) return reply.code(404).send()
+
+    // A service sent is a pick, and the list no longer overwrites it; null hands
+    // the row back to the list. So does a new number, whose voucher may cover
+    // something else, unless the same save picks a service for it.
+    const numberChanged = 'voucher_number' in body && body.voucher_number !== current.voucher_number
+    if ('voucher_service' in body) body.voucher_service_chosen = body.voucher_service === null ? 0 : 1
+    else if (numberChanged) body.voucher_service_chosen = 0
+    // An open voucher row nobody picked a service for covers what the list says,
+    // at least Sprung. A new number's Art is not known yet: Sprung until the
+    // prefill after the save has read it.
+    if (!current.paid_at || paid === false) {
+      const next = resolvedService({
+        ...current, ...body, paid_at: null,
+        voucher_list_service: numberChanged ? null : current.voucher_list_service,
+      })
+      if (next) Object.assign(body, next)
+    }
 
     // A camera flyer only goes with a video booking: the flyer's mail, payouts
     // and statistics all go by extra_booking and would leave such a row out.

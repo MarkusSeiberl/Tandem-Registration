@@ -2,8 +2,8 @@ import type { Database } from 'better-sqlite3'
 import type { Config } from './config'
 import { loadVoucherList, lookupVoucher, voucherDatedOn } from './voucherList'
 import type { VoucherList, VoucherStatus } from './voucherList'
-import { computePrice, resolveTopupExempt } from './pricing'
-import type { PricedFields, VoucherService } from './pricing'
+import { atLeast, computePrice, resolveTopupExempt, serviceOfVoucher, voucherRejected } from './pricing'
+import type { ExtraBooking, PricedFields, VoucherService } from './pricing'
 import { tablesForDay } from './dayTables'
 
 /**
@@ -38,7 +38,7 @@ export function flagFor(list: VoucherList, number: string): VoucherFlag {
   return { status, detail: null, service, datedOn }
 }
 
-interface FlaggableRow {
+interface FlaggableRow extends ServiceRow {
   id: number
   voucher_number: string | null
   paid_at: string | null
@@ -54,7 +54,62 @@ function store(db: Database, cfg: Config, id: number, flag: VoucherFlag): number
     SET voucher_check_status=@status, voucher_check_detail=@detail,
       voucher_list_service=@service, voucher_dated_on=@datedOn WHERE id=@id`)
     .run({ id, ...flag })
+  syncVoucherService(db, id)
   return syncTopupExempt(db, cfg, id)
+}
+
+export interface ServiceRow extends PricedFields {
+  paid_at: string | null
+  voucher_service_chosen?: number | null
+  voucher_list_service?: string | null
+}
+
+/**
+ * What an open voucher row's Gutschein-Leistung becomes when nobody picked one:
+ * the Art the club's list gives it, else Sprung, since every voucher covers at
+ * least the jump. The booking is raised to what that covers, unless the list
+ * rejects the voucher: then it takes nothing off and a raised booking would add
+ * a line to the bill. Null when the row keeps what it has: collected, not on a
+ * voucher, picked in the manifest, or already right.
+ */
+export function resolvedService(row: ServiceRow):
+  { voucher_service: VoucherService; extra_booking: ExtraBooking } | null {
+  if (row.paid_at || row.payment_method !== 'voucher' || row.voucher_service_chosen) return null
+  const service = (row.voucher_list_service ?? 'jump') as VoucherService
+  if (service === row.voucher_service) return null
+  const booking = row.extra_booking ?? 'none'
+  return {
+    voucher_service: service,
+    extra_booking: voucherRejected(row) ? booking : atLeast(booking, serviceOfVoucher(service)),
+  }
+}
+
+/** Writes `resolvedService` onto a stored row; the caller reprices. Returns whether it changed. */
+export function syncVoucherService(db: Database, id: number): boolean {
+  const row = db.prepare('SELECT * FROM registrations WHERE id=?').get(id) as ServiceRow | undefined
+  const next = row && resolvedService(row)
+  if (!next) return false
+  db.prepare('UPDATE registrations SET voucher_service=@voucher_service, extra_booking=@extra_booking WHERE id=@id')
+    .run({ id, ...next })
+  return true
+}
+
+/**
+ * Gives every open voucher row that nobody picked a service the one the rule
+ * says, and reprices it. Run at startup, so rows from before the rule (a guest's
+ * voucher waiting for a service) carry the jump at least. Returns how many
+ * changed.
+ */
+export function settleVoucherServices(db: Database, cfg: Config): number {
+  const ids = db.prepare(`SELECT id FROM registrations WHERE paid_at IS NULL AND payment_method='voucher'
+    AND COALESCE(voucher_service_chosen, 0)=0`).all() as { id: number }[]
+  let changed = 0
+  for (const { id } of ids) {
+    if (!syncVoucherService(db, id)) continue
+    reprice(db, cfg, id)
+    changed++
+  }
+  return changed
 }
 
 /**
@@ -110,6 +165,13 @@ export function resolveOpenRows(db: Database, cfg: Config): number {
   return changed
 }
 
+// The row as stored once `store` and `reprice` are done, so the list shows what
+// they wrote: the verdict, the exemption, the service, the booking and the price.
+function reread<T extends FlaggableRow>(db: Database, row: T): T {
+  const stored = db.prepare('SELECT * FROM registrations WHERE id=?').get(row.id) as Partial<T> | undefined
+  return { ...row, ...stored }
+}
+
 /**
  * Re-checks the rows whose verdict can still change and returns every row with
  * the verdict the list should show.
@@ -136,9 +198,10 @@ export async function refreshVoucherFlags<T extends FlaggableRow>(
   if (!path) {
     return rows.map((row) => {
       if (live.includes(row) && (row.voucher_check_status !== null || row.voucher_list_service !== null ||
-          row.voucher_dated_on !== null)) {
-        const exempt = store(db, cfg, row.id, NO_FLAG)
-        return { ...row, ...NO_FLAG_ROW, voucher_topup_exempt: exempt, price: reprice(db, cfg, row.id) }
+          row.voucher_dated_on !== null || resolvedService({ ...row, voucher_list_service: null }))) {
+        store(db, cfg, row.id, NO_FLAG)
+        reprice(db, cfg, row.id)
+        return reread(db, row)
       }
       return { ...row, ...NO_FLAG_ROW }
     })
@@ -163,9 +226,11 @@ export async function refreshVoucherFlags<T extends FlaggableRow>(
       voucher_dated_on: flag.datedOn,
     }
     if (flag.status !== row.voucher_check_status || flag.detail !== row.voucher_check_detail ||
-      flag.service !== row.voucher_list_service || flag.datedOn !== row.voucher_dated_on) {
-      const exempt = store(db, cfg, row.id, flag)
-      return { ...row, ...verdict, voucher_topup_exempt: exempt, price: reprice(db, cfg, row.id) }
+      flag.service !== row.voucher_list_service || flag.datedOn !== row.voucher_dated_on ||
+      resolvedService({ ...row, ...verdict })) {
+      store(db, cfg, row.id, flag)
+      reprice(db, cfg, row.id)
+      return reread(db, row)
     }
     return { ...row, ...verdict }
   })

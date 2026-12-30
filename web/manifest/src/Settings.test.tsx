@@ -178,7 +178,7 @@ describe('Settings', () => {
     })
   })
 
-  it('groups the paths and the backup into blocks of their own', async () => {
+  it('groups the paths, the vouchers and the backup into blocks of their own', async () => {
     render(<Settings />)
     await screen.findByLabelText('Export-Verzeichnis')
 
@@ -188,8 +188,15 @@ describe('Settings', () => {
     expect(within(paths).getByLabelText('Export-Verzeichnis')).toBeInTheDocument()
     expect(within(paths).getByLabelText('Backup-Verzeichnis (leer = Export-Verzeichnis)'))
       .toBeInTheDocument()
-    expect(within(paths).getByLabelText('Gutscheinliste (Excel-Datei)')).toBeInTheDocument()
     expect(within(paths).getByLabelText('Ort (für Vertragsunterschrift)')).toBeInTheDocument()
+
+    // The list and the top-up rule belong together: the rule counts from the
+    // dates the list carries, so without the list only Immer has an effect.
+    const vouchers = screen.getByRole('region', { name: 'Gutscheine' })
+    expect(within(vouchers).getByLabelText('Gutscheinliste (Excel-Datei)')).toBeInTheDocument()
+    expect(within(vouchers).getByLabelText('Gutschein ohne Aufpreis einlösen')).toBeInTheDocument()
+    expect(within(paths).queryByLabelText('Gutscheinliste (Excel-Datei)')).not.toBeInTheDocument()
+    expect(within(paths).queryByLabelText('Gutschein ohne Aufpreis einlösen')).not.toBeInTheDocument()
 
     // The backup button acts on its own; it is not part of what Speichern commits.
     const backup = screen.getByRole('region', { name: 'Datenbank-Backup' })

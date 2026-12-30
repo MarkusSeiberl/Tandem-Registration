@@ -574,6 +574,33 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
               inputRef={fieldRef('backupDir')}
             />
 
+            <div className="field">
+              <label htmlFor={locationId}>Ort (für Vertragsunterschrift)</label>
+              <input
+                id={locationId}
+                ref={fieldRef('jumpLocation')}
+                aria-describedby={locationMissing ? `${locationId}-warning` : undefined}
+                type="text"
+                value={form.jumpLocation}
+                onChange={(e) => edit('jumpLocation', e.target.value)}
+              />
+              {/* Worth seeing, not blocking: a club setting up its paths may not
+                  have decided yet what goes beside the signature. */}
+              {locationMissing && (
+                <span id={`${locationId}-warning`} className="field-hint warn">
+                  Ort fehlt. Im Vertrag bleibt er neben der Unterschrift leer.
+                </span>
+              )}
+            </div>
+          </section>
+
+          {/*
+            The list and the rule together: the rule counts from the dates the
+            list carries, so without the list only Immer has an effect.
+          */}
+          <section className="panel" aria-label="Gutscheine">
+            <h3 className="panel-title">Gutscheine</h3>
+
             <PathField
               label="Gutscheinliste (Excel-Datei)"
               browseLabel="Gutscheinliste auswählen"
@@ -607,25 +634,6 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
               <span id={`${topupFreeId}-hint`} className="field-hint">
                 {topupFreeHint(form.voucherTopupFree, new Date().getFullYear())}
               </span>
-            </div>
-
-            <div className="field">
-              <label htmlFor={locationId}>Ort (für Vertragsunterschrift)</label>
-              <input
-                id={locationId}
-                ref={fieldRef('jumpLocation')}
-                aria-describedby={locationMissing ? `${locationId}-warning` : undefined}
-                type="text"
-                value={form.jumpLocation}
-                onChange={(e) => edit('jumpLocation', e.target.value)}
-              />
-              {/* Worth seeing, not blocking: a club setting up its paths may not
-                  have decided yet what goes beside the signature. */}
-              {locationMissing && (
-                <span id={`${locationId}-warning`} className="field-hint warn">
-                  Ort fehlt. Im Vertrag bleibt er neben der Unterschrift leer.
-                </span>
-              )}
             </div>
           </section>
 

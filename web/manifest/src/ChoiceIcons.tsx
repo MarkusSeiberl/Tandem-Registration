@@ -58,7 +58,7 @@ export function VideoIcon() {
 }
 
 // Foto: a still camera.
-function PhotoIcon() {
+export function PhotoIcon() {
   return (
     <Glyph>
       <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />

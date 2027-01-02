@@ -16,6 +16,8 @@ export interface VoucherCheck {
   service: VoucherService | null
   isAddOn: boolean
   redeemedAt: string | null
+  /** What the top-up exemption counts from (AusstellDat, else EinzahlDat). */
+  datedOn: string | null
   error: string | null
 }
 
@@ -86,13 +88,16 @@ export function voucherServiceText(
 
 // Shown, never compared. Every voucher the club issued before the last price
 // rise is below today's value — that is the arrangement, not a fault, so this
-// line is plain information and carries no tone of alarm.
+// line is plain information and carries no tone of alarm. For a voucher from an
+// exempt year it also says why there is no difference to decide about.
 export function voucherAmountText(
   check: VoucherCheck,
   valueToday: number | null,
-  formatEuro: (amount: number) => string
+  formatEuro: (amount: number) => string,
+  exempt?: { year: string | null }
 ): StatusLine | null {
   if (!check.configured || !check.readable || check.amount === null) return null
   const today = valueToday === null ? '' : ` · ${formatEuro(valueToday)} heute`
-  return { text: `${formatEuro(check.amount)} damals${today}`, tone: 'muted' }
+  const free = !exempt ? '' : exempt.year ? ` · kein Aufpreis (Gutschein aus ${exempt.year})` : ' · kein Aufpreis'
+  return { text: `${formatEuro(check.amount)} damals${today}${free}`, tone: 'muted' }
 }

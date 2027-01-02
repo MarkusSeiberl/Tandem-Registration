@@ -733,6 +733,7 @@ export default function List({ onSelect, date, onDateChange }: ListProps) {
           key={voucherDialogRow.id}
           row={voucherDialogRow}
           prices={day?.prices ?? null}
+          topupFree={day?.voucherTopupFree ?? null}
           save={(fields) => saver.save(voucherDialogRow.id, fields)}
           onClose={() => { setVoucherRowId(null); setVoucherAdding(false) }}
           error={saver.error(voucherDialogRow.id)}

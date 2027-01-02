@@ -5,6 +5,7 @@ import path from 'path'
 
 export type VoucherFileRow = {
   lfdNr?: string
+  ausstellDat?: Date | null
   einzahlDat?: Date | string | null
   // A plain string for most rows, or an ExcelJS hyperlink-cell shape to
   // exercise a data column holding a hyperlink instead of plain text.
@@ -48,6 +49,7 @@ export async function writeVoucherSheets(sheets: VoucherFileSheet[]): Promise<st
     for (const row of sheet.rows) {
       const cells = headers.map((header) => {
         if (header === 'LfdNr') return row.lfdNr ?? ''
+        if (header === 'AusstellDat') return row.ausstellDat ?? null
         if (header === 'EinzahlDat') return row.einzahlDat ?? null
         if (header === 'Art') return row.art ?? ''
         if (header === 'Betrag') return row.betrag ?? null

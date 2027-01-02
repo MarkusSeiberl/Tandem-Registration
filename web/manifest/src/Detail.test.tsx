@@ -71,7 +71,7 @@ function makeRegistration(overrides: Partial<Registration> = {}): Registration {
     voucher_redeemed_at: null,
     voucher_redeem_synced_at: null,
     voucher_check_status: null,
-    voucher_list_service: null,
+    voucher_list_service: null, voucher_dated_on: null, voucher_topup_exempt: null,
     voucher_check_detail: null,
     voucher_accepted: 0,
     ...overrides,
@@ -107,7 +107,7 @@ describe('Detail', () => {
     vi.mocked(api.flyers).mockResolvedValue([{ id: 7, name: 'Peter' }])
     // The screen prices from the day the jump belongs to, not from the settings.
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: PRICES, payouts: PAYOUTS, frozen: true,
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     })
     vi.mocked(api.patch).mockImplementation(async (_id, fields) =>
@@ -333,6 +333,17 @@ describe('Detail', () => {
     expect(screen.queryByLabelText(/Gutschein-Leistung/)).not.toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Zahlungsart'), 'voucher')
     expect(screen.getByLabelText(/Gutschein-Leistung/)).toBeInTheDocument()
+  })
+
+  it('offers no empty voucher service: a voucher covers the jump at least', async () => {
+    const user = userEvent.setup()
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    await user.selectOptions(screen.getByLabelText('Zahlungsart'), 'voucher')
+    const service = screen.getByLabelText(/Gutschein-Leistung/) as HTMLSelectElement
+    expect([...service.options].map((o) => o.value)).toEqual(['jump', 'jump_video', 'jump_video_photo'])
+    expect(service).toHaveDisplayValue('Sprung')
   })
 
   it('asks for a Kameraflieger when only the voucher covers the video', async () => {
@@ -652,7 +663,7 @@ describe('Detail', () => {
   const OK_CHECK = {
     configured: true, readable: true, status: 'ok' as const, number: '26-001',
     paidAt: '2026-01-14', paidText: null, amount: 355, art: 'Tandem + Video',
-    service: 'jump_video' as const, isAddOn: false, redeemedAt: null, error: null,
+    service: 'jump_video' as const, isAddOn: false, redeemedAt: null, datedOn: null, error: null,
   }
 
   async function typeVoucherNumber(user: ReturnType<typeof userEvent.setup>, number: string) {
@@ -763,6 +774,46 @@ describe('Detail', () => {
     const line = await screen.findByText(/355 € damals/)
     expect(line.textContent).toContain('370 € heute')
     expect(line.className).not.toContain('warn')
+  })
+
+  // The club charges no top-up for vouchers from this year: no block, nothing
+  // to tick, and the plain line says why there is no difference to decide.
+  it('shows no difference for a voucher from an exempt year, and says so', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.dayTables).mockResolvedValue({
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'this_year',
+      current: { prices: PRICES, payouts: PAYOUTS },
+    })
+    vi.mocked(api.checkVoucher).mockResolvedValue({ ...OK_CHECK, datedOn: '2026-01-10' })
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    await typeVoucherNumber(user, '26-001')
+    await screen.findByText(/Bezahlt am/)
+    await user.selectOptions(screen.getByLabelText(/Gutschein-Leistung/), 'jump_video')
+
+    expect(document.querySelector('.voucher-difference')).toBeNull()
+    expect(screen.queryByLabelText(/Differenz dazurechnen/)).not.toBeInTheDocument()
+    expect(await screen.findByText('355 € damals · 370 € heute · kein Aufpreis (Gutschein aus 2026)'))
+      .toBeInTheDocument()
+  })
+
+  it('keeps the difference for a voucher from before the exempt years', async () => {
+    const user = userEvent.setup()
+    vi.mocked(api.dayTables).mockResolvedValue({
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'this_year',
+      current: { prices: PRICES, payouts: PAYOUTS },
+    })
+    vi.mocked(api.checkVoucher).mockResolvedValue({ ...OK_CHECK, datedOn: '2025-11-10' })
+    renderDetail()
+    await screen.findByText('Zu kassieren')
+
+    await typeVoucherNumber(user, '26-001')
+    await screen.findByText(/Bezahlt am/)
+    await user.selectOptions(screen.getByLabelText(/Gutschein-Leistung/), 'jump_video')
+
+    expect(document.querySelector('.voucher-difference')).not.toBeNull()
+    expect(screen.getByLabelText(/Differenz dazurechnen/)).toBeInTheDocument()
   })
 
   it('sets the difference apart from the plain damals-heute line', async () => {
@@ -1006,7 +1057,7 @@ describe('Detail', () => {
       vi.mocked(api.dayTables).mockResolvedValue({
         prices: { ...PRICES, jump: 250, video: 80 },
         payouts: PAYOUTS,
-        frozen: true,
+        frozen: true, voucherTopupFree: 'never' as const,
         current: { prices: PRICES, payouts: PAYOUTS },
       })
     })
@@ -1056,7 +1107,7 @@ describe('Detail — money state and safeguards', () => {
   const CANCELLED_CHECK = {
     configured: true, readable: true, status: 'cancelled' as const, number: '26-004',
     paidAt: null, paidText: 'STORNO', amount: 270, art: 'Tandem',
-    service: 'jump' as const, isAddOn: false, redeemedAt: null, error: null,
+    service: 'jump' as const, isAddOn: false, redeemedAt: null, datedOn: null, error: null,
   }
 
   beforeEach(() => {
@@ -1064,7 +1115,7 @@ describe('Detail — money state and safeguards', () => {
     vi.mocked(api.masters).mockResolvedValue([])
     vi.mocked(api.flyers).mockResolvedValue([{ id: 7, name: 'Peter' }])
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: PRICES, payouts: PAYOUTS, frozen: true,
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     })
     vi.mocked(api.patch).mockImplementation(async (_id, fields) =>

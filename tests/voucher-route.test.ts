@@ -176,3 +176,39 @@ test('the pending count needs a date', async () => {
   expect(res.statusCode).toBe(400)
   await app.close()
 })
+
+test("dates a voucher by its AusstellDat, else its EinzahlDat", async () => {
+  const { app } = await serverWithList([
+    { lfdNr: '26-001', ausstellDat: new Date(Date.UTC(2025, 11, 20)), einzahlDat: new Date(Date.UTC(2026, 0, 8)), art: 'Tandem' },
+    { lfdNr: '26-002', einzahlDat: new Date(Date.UTC(2026, 0, 8)), art: 'Tandem' },
+    { lfdNr: '26-003', einzahlDat: null, art: 'Tandem' },
+    { lfdNr: '26-004', einzahlDat: 'STORNO', art: 'Tandem' },
+  ])
+  const datedOn = async (n: string) =>
+    (await app.inject({ method: 'GET', url: `/api/voucher?number=${n}` })).json().datedOn
+  expect(await datedOn('26-001')).toBe('2025-12-20')
+  expect(await datedOn('26-002')).toBe('2026-01-08')
+  expect(await datedOn('26-003')).toBeNull()
+  expect(await datedOn('26-004')).toBeNull()
+  expect(await datedOn('99-999')).toBeNull()
+  await app.close()
+})
+
+test('a list without an AusstellDat column dates vouchers by EinzahlDat', async () => {
+  clearVoucherListCache()
+  const voucherListPath = await writeVoucherFile(
+    [{ lfdNr: '26-001', einzahlDat: new Date(Date.UTC(2026, 0, 8)), art: 'Tandem' }],
+    { headers: ['LfdNr', 'EinzahlDat', 'Art', 'Betrag', 'Eingelöst'] },
+  )
+  const { app } = testServer({ voucherListPath })
+  const res = await app.inject({ method: 'GET', url: '/api/voucher?number=26-001' })
+  expect(res.json()).toMatchObject({ readable: true, status: 'ok', datedOn: '2026-01-08' })
+  await app.close()
+})
+
+test('the switched-off check has no date', async () => {
+  const { app } = testServer()
+  const res = await app.inject({ method: 'GET', url: '/api/voucher?number=26-001' })
+  expect(res.json().datedOn).toBeNull()
+  await app.close()
+})

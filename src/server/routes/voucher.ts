@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
 import type { Database } from 'better-sqlite3'
-import { loadVoucherList, lookupVoucher } from '../voucherList'
+import { loadVoucherList, lookupVoucher, voucherDatedOn } from '../voucherList'
 import type { VoucherEntry, VoucherStatus } from '../voucherList'
 import type { Config } from '../config'
 
@@ -18,13 +18,15 @@ export interface VoucherCheck {
   service: VoucherEntry['service']
   isAddOn: boolean
   redeemedAt: string | null
+  /** What the top-up exemption counts from (AusstellDat, else EinzahlDat). */
+  datedOn: string | null
   error: string | null
 }
 
 const OFF: VoucherCheck = {
   configured: false, readable: false, status: null, number: null,
   paidAt: null, paidText: null, amount: null, art: null,
-  service: null, isAddOn: false, redeemedAt: null, error: null,
+  service: null, isAddOn: false, redeemedAt: null, datedOn: null, error: null,
 }
 
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
@@ -72,6 +74,7 @@ export async function checkVoucher(
     service: entry?.service ?? null,
     isAddOn: entry?.isAddOn ?? false,
     redeemedAt: isoDate(entry?.redeemedAt ?? null),
+    datedOn: voucherDatedOn(entry),
     error: null,
   }
 }

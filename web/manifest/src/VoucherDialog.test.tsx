@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import VoucherDialog from './VoucherDialog'
 import * as api from './api'
 import type { Prices, Registration, VoucherCheck } from './api'
 import { useRowSaver } from './useRowSaver'
+import type { TopupFree } from './pricing'
 
 vi.mock('./api', () => ({
   patch: vi.fn(),
@@ -58,7 +59,7 @@ function makeRow(overrides: Partial<Registration> = {}): Registration {
     voucher_redeemed_at: null,
     voucher_redeem_synced_at: null,
     voucher_check_status: null,
-    voucher_list_service: null,
+    voucher_list_service: null, voucher_dated_on: null, voucher_topup_exempt: null,
     voucher_check_detail: null,
     voucher_accepted: 0,
     ...overrides,
@@ -78,34 +79,37 @@ function makeCheck(overrides: Partial<VoucherCheck> = {}): VoucherCheck {
     service: 'jump',
     isAddOn: false,
     redeemedAt: null,
-    error: null,
+    datedOn: null, error: null,
     ...overrides,
   }
 }
 
 // The dialog as List holds it: the live row, saved through the row's saver,
 // with every answer folded back into the row.
-function Harness({ initial, onClose }: { initial: Registration; onClose: () => void }) {
+function Harness({ initial, onClose, topupFree = 'never' }: {
+  initial: Registration; onClose: () => void; topupFree?: TopupFree
+}) {
   const [row, setRow] = useState(initial)
   const saver = useRowSaver(setRow)
   return (
     <VoucherDialog
       row={row}
       prices={PRICES}
+      topupFree={topupFree}
       save={(fields) => saver.save(row.id, fields)}
       onClose={onClose}
     />
   )
 }
 
-function renderDialog(row: Registration) {
+function renderDialog(row: Registration, topupFree: TopupFree = 'never') {
   let stored = row
   patch.mockImplementation(async (_id, fields) => {
     stored = { ...stored, ...(fields as Partial<Registration>) }
     return stored
   })
   const onClose = vi.fn()
-  render(<Harness initial={row} onClose={onClose} />)
+  render(<Harness initial={row} onClose={onClose} topupFree={topupFree} />)
   return { onClose }
 }
 
@@ -151,6 +155,29 @@ describe('VoucherDialog', () => {
     expect(patch).toHaveBeenCalledWith(1, { voucher_accepted: 1 })
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent('Gutschein laut Liste ungültig — wird trotzdem abgezogen.'))
+  })
+
+  it('shows no difference for a voucher from an exempt year, and says so', async () => {
+    checkVoucher.mockResolvedValue(makeCheck({ amount: 200, datedOn: '2026-01-10' }))
+    renderDialog(makeRow(), 'this_year')
+
+    expect(await screen.findByText('200 € damals · 259 € heute · kein Aufpreis (Gutschein aus 2026)'))
+      .toBeInTheDocument()
+    expect(screen.queryByLabelText('Differenz dazurechnen')).not.toBeInTheDocument()
+  })
+
+  it('keeps the difference for a voucher from before the exempt years', async () => {
+    checkVoucher.mockResolvedValue(makeCheck({ amount: 200, datedOn: '2025-11-10' }))
+    renderDialog(makeRow(), 'this_year')
+
+    expect(await screen.findByLabelText('Differenz dazurechnen')).toBeInTheDocument()
+  })
+
+  it('says "kein Aufpreis" without a year when every voucher is exempt and this one has no date', async () => {
+    checkVoucher.mockResolvedValue(makeCheck({ amount: 200, datedOn: null }))
+    renderDialog(makeRow(), 'always')
+
+    expect(await screen.findByText('200 € damals · 259 € heute · kein Aufpreis')).toBeInTheDocument()
   })
 
   it('charging the difference saves at once', async () => {
@@ -207,6 +234,18 @@ describe('VoucherDialog', () => {
     expect(patch).not.toHaveBeenCalled()
   })
 
+  it('picks what the voucher covers with the Video and Foto chips', async () => {
+    const user = userEvent.setup()
+    checkVoucher.mockResolvedValue(makeCheck())
+    renderDialog(makeRow())
+
+    const chips = screen.getByRole('group', { name: 'Gutschein-Zusatzleistung' })
+    expect(within(chips).getByRole('checkbox', { name: /^Video/ })).not.toBeChecked()
+    await user.click(within(chips).getByRole('checkbox', { name: /^Foto/ }))
+
+    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ voucher_service: 'jump_video_photo' }))
+  })
+
   it('closes without saving anything pending', async () => {
     const user = userEvent.setup()
     checkVoucher.mockResolvedValue(makeCheck({ amount: 200 }))
@@ -229,7 +268,7 @@ describe('VoucherDialog', () => {
       const user = userEvent.setup()
       const { onClose } = renderDialog(cashRow())
 
-      await user.selectOptions(screen.getByRole('combobox'), 'jump')
+      await user.click(screen.getByRole('checkbox', { name: /^Video/ }))
       await user.click(screen.getByRole('button', { name: 'Schließen' }))
 
       expect(onClose).toHaveBeenCalledTimes(1)
@@ -249,7 +288,9 @@ describe('VoucherDialog', () => {
 
     it('the number makes it a voucher, keeping Bar for the rest', async () => {
       const user = userEvent.setup()
-      renderDialog(cashRow())
+      // With a video booked, the voucher (Sprung until the list says more)
+      // leaves something to pay, and Bar stays for it.
+      renderDialog({ ...cashRow(), extra_booking: 'video', price: 359 })
 
       await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001{Enter}')
 
@@ -263,13 +304,13 @@ describe('VoucherDialog', () => {
       const user = userEvent.setup()
       renderDialog(cashRow())
 
-      await user.selectOptions(screen.getByRole('combobox'), 'jump')
+      await user.click(screen.getByRole('checkbox', { name: /^Video/ }))
       expect(patch).not.toHaveBeenCalled()
       await user.type(screen.getByLabelText('Gutschein-Nr.'), '26-001{Enter}')
 
       expect(patch).toHaveBeenCalledTimes(1)
       expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({
-        payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump',
+        payment_method: 'voucher', voucher_number: '26-001', voucher_service: 'jump_video',
       }))
     })
 

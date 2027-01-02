@@ -62,7 +62,7 @@ function makeRow(overrides: Partial<Registration> = {}): Registration {
     voucher_redeemed_at: null,
     voucher_redeem_synced_at: null,
     voucher_check_status: null,
-    voucher_list_service: null,
+    voucher_list_service: null, voucher_dated_on: null, voucher_topup_exempt: null,
     voucher_check_detail: null,
     voucher_accepted: 0,
     ...overrides,
@@ -112,9 +112,13 @@ async function choose(user: ReturnType<typeof userEvent.setup>, label: string, o
   await user.click(chip(label))
   await user.click(within(screen.getByRole('listbox', { name: label })).getAllByRole('option', { name: option })[0])
 }
-// One choice of a card's icon slider (Leistung, Zahlung).
+// One choice of a card's slider (Zahlung).
 const pick = (group: string, option: string, name = 'Anna Muster') =>
   within(within(card(name)).getByRole('radiogroup', { name: group })).getByRole('radio', { name: option })
+// One chip of a card's Zusatzleistung or Gutschein-Zusatzleistung.
+const service = (group: string, chip: 'Video' | 'Foto', name = 'Anna Muster') =>
+  within(within(card(name)).getByRole('group', { name: group }))
+    .getByRole('checkbox', { name: new RegExp(`^${chip}`) })
 // Named for the guest and for what it books ("Anna Muster: Bar kassieren").
 const collectButton = () => within(card()).getByRole('button', { name: /^Anna Muster: / })
 
@@ -153,9 +157,20 @@ describe('OpenCards', () => {
     const user = userEvent.setup()
     renderCards([makeRow({ extra_booking: 'video', camera_flyer_id: 3 })])
 
-    await user.click(pick('Leistung', 'Sprung'))
+    await user.click(service('Zusatzleistung', 'Video'))
 
     expect(patch).toHaveBeenCalledWith(1, { extra_booking: 'none', camera_flyer_id: null })
+    await waitFor(() => expect(collectButton()).toBeEnabled())
+  })
+
+  it('Foto from nothing books Video and Foto in one save', async () => {
+    const user = userEvent.setup()
+    renderCards([makeRow({ extra_booking: 'none' })])
+
+    await user.click(service('Zusatzleistung', 'Foto'))
+
+    expect(patch).toHaveBeenCalledWith(1, { extra_booking: 'video_photo' })
+    expect(within(card()).getByText('Video ist mitgebucht, Foto geht nur mit Video.')).toBeInTheDocument()
     await waitFor(() => expect(collectButton()).toBeEnabled())
   })
 
@@ -165,7 +180,7 @@ describe('OpenCards', () => {
       payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
     })])
 
-    await user.click(pick('Gutschein-Leistung', 'Sprung+Video'))
+    await user.click(service('Gutschein-Zusatzleistung', 'Video'))
 
     expect(patch).toHaveBeenCalledWith(1, { voucher_service: 'jump_video', extra_booking: 'video' })
     await waitFor(() => expect(collectButton()).toBeEnabled())
@@ -177,7 +192,7 @@ describe('OpenCards', () => {
     const row = makeRow()
     renderCards([row])
 
-    await user.click(pick('Leistung', 'Sprung+Video'))
+    await user.click(service('Zusatzleistung', 'Video'))
     await choose(user, 'Kamera', 'Maier')
 
     expect(patch).toHaveBeenCalledTimes(1)
@@ -286,7 +301,9 @@ describe('OpenCards', () => {
 
   it('+ Gutschein on a row that still holds a number makes it a voucher at once, keeping Bar', async () => {
     const user = userEvent.setup()
-    const row = makeRow({ payment_method: 'cash', voucher_number: '26-001' })
+    // With a video booked, the voucher (Sprung until the list says more) leaves
+    // something to pay, and Bar stays for it.
+    const row = makeRow({ payment_method: 'cash', voucher_number: '26-001', extra_booking: 'video' })
     const { props } = renderCards([row])
 
     await user.click(within(card()).getByRole('button', { name: '+ Gutschein' }))
@@ -425,11 +442,11 @@ describe('OpenCards', () => {
       makeRow({ id: 2, first_name: 'Ben', payment_method: 'voucher' }),
     ])
 
-    expect(within(card()).queryByRole('radiogroup', { name: 'Gutschein-Leistung' })).not.toBeInTheDocument()
+    expect(within(card()).queryByRole('group', { name: 'Gutschein-Zusatzleistung' })).not.toBeInTheDocument()
     expect(within(card()).queryByRole('button', { name: 'Gutschein…' })).not.toBeInTheDocument()
     expect(within(card()).getByRole('button', { name: '+ Gutschein' })).toBeEnabled()
     const ben = card('Ben Muster')
-    expect(pick('Gutschein-Leistung', 'Sprung', 'Ben Muster')).toBeEnabled()
+    expect(service('Gutschein-Zusatzleistung', 'Video', 'Ben Muster')).toBeEnabled()
     expect(within(ben).getByRole('button', { name: 'Gutschein…' })).toBeEnabled()
   })
 
@@ -451,24 +468,25 @@ describe('OpenCards', () => {
     expect(chip('Zuschlag')).not.toHaveClass('is-empty')
   })
 
-  it('an empty voucher service has nothing picked', () => {
+  it('a voucher without a service shows no chip: the jump alone', () => {
     renderCards([makeRow({ payment_method: 'voucher', voucher_service: null })])
 
-    for (const option of ['Sprung', 'Sprung+Video', 'Sprung+Video+Foto']) {
-      expect(pick('Gutschein-Leistung', option)).not.toBeChecked()
+    for (const chip of ['Video', 'Foto'] as const) {
+      expect(service('Gutschein-Zusatzleistung', chip)).not.toBeChecked()
     }
   })
 
-  it('clicking the picked voucher service again clears it, like the old empty option', async () => {
+  it('unticking Video on a voucher leaves it covering the jump', async () => {
     const user = userEvent.setup()
     renderCards([makeRow({
-      payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump', price: 0,
+      payment_method: 'voucher', voucher_number: '12345', voucher_service: 'jump_video',
+      extra_booking: 'video', price: 0,
     })])
 
-    await user.click(pick('Gutschein-Leistung', 'Sprung'))
+    await user.click(service('Gutschein-Zusatzleistung', 'Video'))
 
     expect(patch).toHaveBeenCalledTimes(1)
-    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ voucher_service: null }))
+    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ voucher_service: 'jump' }))
     await waitFor(() => expect(collectButton()).toBeEnabled())
   })
 
@@ -510,7 +528,7 @@ describe('OpenCards', () => {
 
     const labels = [...card().querySelectorAll('.open-card-label')].map((l) => l.textContent)
     expect(labels).toEqual([
-      'Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Gutschein', 'Leistung', 'Gutschein-Leistung',
+      'Load', 'Tandemmaster', 'Kamera', 'Zuschlag', 'Gutschein', 'Zusatzleistung', 'Gutschein-Zusatzleistung',
       'Zu zahlen', 'Zahlung',
     ])
     // Drawn only: the chips and sliders carry the label as their name already.
@@ -518,50 +536,33 @@ describe('OpenCards', () => {
       .toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('Leistung and Gutschein-Leistung are icon sliders with the text as a tooltip, Zahlung is in words', () => {
+  it('Zusatzleistung and Gutschein-Zusatzleistung are Video and Foto chips with prices, Zahlung is in words', () => {
     renderCards([makeRow({
       extra_booking: 'video', payment_method: 'voucher', voucher_service: 'jump',
       voucher_payment_method: 'cash', price: 100,
     })])
 
-    const booking = within(card()).getByRole('radiogroup', { name: 'Leistung' })
-    expect(within(booking).getAllByRole('radio').map((r) => r.getAttribute('value')))
-      .toEqual(['none', 'video', 'video_photo'])
+    for (const group of ['Zusatzleistung', 'Gutschein-Zusatzleistung']) {
+      const chips = within(within(card()).getByRole('group', { name: group })).getAllByRole('checkbox')
+      expect(chips.map((c) => c.closest('label')?.textContent)).toEqual(['Video +100 €', 'Foto +20 €'])
+    }
+    expect(service('Zusatzleistung', 'Video')).toBeChecked()
+    expect(service('Zusatzleistung', 'Foto')).not.toBeChecked()
+    expect(service('Gutschein-Zusatzleistung', 'Video')).not.toBeChecked()
+    expect(pick('Zahlung', 'Bar')).toBeChecked()
     const payment = within(card()).getByRole('radiogroup', { name: 'Zahlung' })
     expect(within(payment).getAllByRole('radio').map((r) => r.getAttribute('value')))
       .toEqual(['cash', 'card'])
-    const service = within(card()).getByRole('radiogroup', { name: 'Gutschein-Leistung' })
-    expect(within(service).getAllByRole('radio').map((r) => r.getAttribute('value')))
-      .toEqual(['jump', 'jump_video', 'jump_video_photo'])
-
-    expect(pick('Leistung', 'Sprung+Video')).toBeChecked()
-    expect(pick('Leistung', 'Sprung')).not.toBeChecked()
-    expect(pick('Zahlung', 'Bar')).toBeChecked()
-    expect(pick('Gutschein-Leistung', 'Sprung')).toBeChecked()
-    // Leistung is worded as Gutschein-Leistung beside it.
-    for (const group of [booking, service]) {
-      for (const text of ['Sprung', 'Sprung+Video', 'Sprung+Video+Foto']) {
-        const tip = within(group).getByText(text, { selector: '.segmented-tip' })
-        expect(tip).toHaveAttribute('aria-hidden', 'true')
-        expect(tip.closest('label')?.querySelector('svg')).not.toBeNull()
-      }
-    }
-    // The pick in words beside the pills, the same words in both rows.
-    const words = [...card().querySelectorAll('.open-card-current')].map((w) => w.textContent)
-    expect(words).toEqual(['Sprung+Video', 'Sprung'])
     for (const text of ['Bar', 'Karte']) {
       const word = within(payment).getByText(text, { selector: '.segmented-text' })
       expect(word.closest('label')?.querySelector('svg')).toBeNull()
     }
-    expect(payment.querySelector('.segmented-tip')).toBeNull()
   })
-
   it('clicking the picked choice again sends nothing', async () => {
     const user = userEvent.setup()
     renderCards([makeRow({ extra_booking: 'none', payment_method: 'cash' })])
 
     await user.click(pick('Zahlung', 'Bar'))
-    await user.click(pick('Leistung', 'Sprung'))
 
     expect(patch).not.toHaveBeenCalled()
   })
@@ -578,9 +579,9 @@ describe('OpenCards', () => {
     for (const label of ['Tandemmaster', 'Kamera', 'Zuschlag']) {
       expect(chip(label)).toBeDisabled()
     }
-    for (const group of ['Leistung', 'Gutschein-Leistung']) {
-      for (const radio of within(within(card()).getByRole('radiogroup', { name: group })).getAllByRole('radio')) {
-        expect(radio).toBeDisabled()
+    for (const group of ['Zusatzleistung', 'Gutschein-Zusatzleistung']) {
+      for (const chip of within(within(card()).getByRole('group', { name: group })).getAllByRole('checkbox')) {
+        expect(chip).toBeDisabled()
       }
     }
     // A voucher's till waits for the prices: whether anything is left to pay
@@ -603,7 +604,7 @@ describe('OpenCards', () => {
     const row = makeRow()
     renderCards([row])
 
-    await user.click(pick('Leistung', 'Sprung+Video'))
+    await user.click(service('Zusatzleistung', 'Video'))
     const status = card().querySelector('.open-card-status')
     expect(status).toHaveAttribute('aria-live', 'polite')
     expect(status).toHaveTextContent('Speichert…')
@@ -624,7 +625,7 @@ describe('OpenCards', () => {
     expect(within(card()).getByRole('alert')).toHaveTextContent(
       'Zahlung nicht gespeichert: Zahlungsart ungültig. Der vorige Wert steht wieder da.')
     expect(within(card()).getByRole('radiogroup', { name: 'Zahlung' }).closest('.open-card-cell')).toHaveClass('failed')
-    expect(within(card()).getByRole('radiogroup', { name: 'Leistung' }).closest('.open-card-cell')).not.toHaveClass('failed')
+    expect(within(card()).getByRole('group', { name: 'Zusatzleistung' }).closest('.open-card-cell')).not.toHaveClass('failed')
     expect(card().querySelector('.open-card-status')).toHaveTextContent(/^$/)
   })
 
@@ -649,16 +650,6 @@ describe('OpenCards', () => {
       .toHaveAccessibleDescription('Nummer nicht in der Gutscheinliste.')
     expect(within(bruno).getByRole('button', { name: /^Bruno Muster: / }))
       .toHaveAccessibleDescription('Nummer nicht in der Gutscheinliste.')
-  })
-
-  it('Delete takes back the voucher service, as a second click does', async () => {
-    const user = userEvent.setup()
-    renderCards([makeRow({ payment_method: 'voucher', voucher_service: 'jump', price: 0 })])
-
-    pick('Gutschein-Leistung', 'Sprung').focus()
-    await user.keyboard('{Delete}')
-
-    expect(patch).toHaveBeenCalledWith(1, expect.objectContaining({ voucher_service: null }))
   })
 
   it('flags a service that differs from the club list', () => {

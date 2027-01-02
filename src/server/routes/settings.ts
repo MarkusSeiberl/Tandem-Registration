@@ -3,6 +3,7 @@ import type { FastifyRequest } from 'fastify'
 import { DEFAULT_MAIL, EMAIL_RE, PAYOUT_KEYS, PRICE_KEYS } from '../config'
 import type { Config, MailConfig } from '../config'
 import { isLocal } from './isLocal'
+import { TOPUP_FREE_VALUES } from '../pricing'
 
 const MAIL_LOCAL_ONLY = 'E-Mail-Einstellungen nur am Manifest-PC änderbar'
 
@@ -48,7 +49,10 @@ const AMOUNT_BLOCKS = [
 export function registerSettingsRoutes(
   app: FastifyInstance,
   cfgRef: { current: Config },
-  persist?: (c: Config) => void
+  persist?: (c: Config) => void,
+  // Told after every successful save, with the config before and after it, so
+  // what depends on a setting (the open rows' top-up exemption) can follow.
+  onSettingsChanged?: (before: Config, after: Config) => void
 ) {
   app.get('/api/settings', async (req) => publicConfig(cfgRef.current, req))
   app.put('/api/settings', async (req, reply) => {
@@ -78,6 +82,10 @@ export function registerSettingsRoutes(
       reply.code(400)
       return { error: 'manifestLayout ungültig' }
     }
+    if ('voucherTopupFree' in body && !TOPUP_FREE_VALUES.includes(body.voucherTopupFree)) {
+      reply.code(400)
+      return { error: 'voucherTopupFree ungültig' }
+    }
     for (const block of AMOUNT_BLOCKS) {
       if (!(block.field in body)) continue
       const b = body[block.field]
@@ -102,8 +110,10 @@ export function registerSettingsRoutes(
         ? { ...cfgRef.current[block.field], ...pick(body[block.field], block.keys) } as any
         : cfgRef.current[block.field] as any
     }
+    const before = cfgRef.current
     cfgRef.current = { ...cfgRef.current, ...body, ...merged, mail }
     persist?.(cfgRef.current)
+    onSettingsChanged?.(before, cfgRef.current)
     return publicConfig(cfgRef.current, req)
   })
 }

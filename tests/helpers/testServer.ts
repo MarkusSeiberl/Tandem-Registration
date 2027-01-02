@@ -37,6 +37,7 @@ export function testServer(
       payouts: { ...DEFAULT_PAYOUTS },
       mail: { ...DEFAULT_MAIL },
       manifestLayout: 'table' as const,
+      voucherTopupFree: 'never' as const,
       ...cfgOverrides,
     },
   }

@@ -16,6 +16,9 @@ export interface PricedFields {
   // and what the club's list says was paid for it.
   voucher_topup?: number | boolean | null
   voucher_amount?: number | null
+  // Whether the voucher is dated recently enough to pay no top-up at all, as
+  // the server resolved it for the row (or the manifest for a live check).
+  voucher_topup_exempt?: number | boolean | null
   // The club list's verdict on the number, and whether the operator honours the
   // voucher regardless.
   voucher_check_status?: string | null
@@ -58,10 +61,28 @@ export function voucherCovered(fields: PricedFields, prices: Prices): number {
   return Math.min(voucherValue(fields.voucher_service, prices), service)
 }
 
+// How far back a voucher pays no top-up for the price rise since it was dated,
+// in whole calendar years counted back from the jump day: 'this_year' is the
+// jump day's year, 'two_years' adds the year before, and so on. 'never' is how
+// the app always behaved; 'always' exempts every voucher, dated or not.
+export type TopupFree = 'never' | 'this_year' | 'two_years' | 'three_years' | 'always'
+export const TOPUP_FREE_VALUES: readonly TopupFree[] = ['never', 'this_year', 'two_years', 'three_years', 'always']
+const TOPUP_FREE_YEARS: Partial<Record<TopupFree, number>> = { this_year: 1, two_years: 2, three_years: 3 }
+
+// Whether a voucher dated `datedOn` (YYYY-MM-DD) pays no top-up on `jumpDate`.
+// A voucher without a date counts as old: the club loses nothing by asking.
+export function topupExempt(datedOn: string | null | undefined, jumpDate: string, free: TopupFree): boolean {
+  if (free === 'always') return true
+  const years = TOPUP_FREE_YEARS[free]
+  if (years === undefined || !datedOn) return false
+  return Number(datedOn.slice(0, 4)) >= Number(jumpDate.slice(0, 4)) - (years - 1)
+}
+
 // What the guest is charged for the price rise since the voucher was bought.
-// Zero unless the manifest ticked the box, and never negative.
+// Zero unless the manifest ticked the box, never for an exempt voucher, and never
+// negative.
 export function voucherTopup(fields: PricedFields, prices: Prices): number {
-  if (!fields.voucher_topup || fields.voucher_amount == null) return 0
+  if (!fields.voucher_topup || fields.voucher_amount == null || fields.voucher_topup_exempt) return 0
   return Math.max(0, voucherCovered(fields, prices) - fields.voucher_amount)
 }
 

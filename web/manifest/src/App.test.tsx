@@ -33,7 +33,7 @@ vi.mock('./api', async (importOriginal) => ({
 
 const SETTINGS: api.Settings = {
   exportDir: 'C:/Tandem', contractText: 'Vertrag', privacyText: 'Datenschutz', jumpLocation: 'Freistadt',
-  backupDir: '', voucherListPath: '', manifestLayout: 'table',
+  backupDir: '', voucherListPath: '', manifestLayout: 'table', voucherTopupFree: 'never',
   prices: { jump: 270, video: 100, video_photo: 120, weight_over_90: 40, weight_over_100: 60 },
   payouts: { tandem_master: 45, video: 60, video_photo: 80, weight_over_90: 15, weight_over_100: 25 },
   mail: { address: '', senderName: 'HFSC Skydive Freistadt', hasPassword: false, editable: true },
@@ -67,7 +67,7 @@ const registration = (): api.Registration => ({
   privacy_ack_at: `${today()}T09:59:00.000Z`, voucher_redeemed_at: null,
   voucher_redeem_synced_at: null,
   voucher_check_status: null,
-    voucher_list_service: null,
+    voucher_list_service: null, voucher_dated_on: null, voucher_topup_exempt: null,
   voucher_check_detail: null,
   voucher_accepted: 0,
 })
@@ -83,7 +83,7 @@ beforeEach(() => {
   vi.mocked(api.flyers).mockResolvedValue([])
   vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
   vi.mocked(api.dayTables).mockResolvedValue({
-    prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false,
+    prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false, voucherTopupFree: 'never' as const,
     current: { prices: SETTINGS.prices, payouts: SETTINGS.payouts },
   })
   vi.mocked(api.shutdownAllowed).mockResolvedValue({ allowed: true })
@@ -151,7 +151,7 @@ describe('unsaved detail', () => {
     const user = userEvent.setup()
     vi.mocked(api.list).mockResolvedValue([registration()])
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false,
+      prices: SETTINGS.prices, payouts: SETTINGS.payouts, frozen: false, voucherTopupFree: 'never' as const,
       current: { prices: SETTINGS.prices, payouts: SETTINGS.payouts },
     })
     await renderOnManifest()

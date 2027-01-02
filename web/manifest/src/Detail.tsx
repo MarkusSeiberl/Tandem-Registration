@@ -16,7 +16,7 @@ import {
   surchargeForWeight, voucherCovered, voucherValue,
 } from './pricing'
 import {
-  amountFromCheck, cameraFlyerAllowed, patchOf, pricedFieldsOf, showsVoucher, verdictOf,
+  amountFromCheck, cameraFlyerAllowed, exemptOf, patchOf, pricedFieldsOf, showsVoucher, verdictOf,
   voucherTillApplies, withVoucherNumber, withVoucherService,
 } from './rowRules'
 import type { RowEdit } from './rowRules'
@@ -169,14 +169,15 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
     return () => { cancelled = true }
   }, [registration.jump_date, loadAttempt])
 
-  // The fields on screen, in the shape the shared row rules take.
-  const edit: RowEdit = {
+  // The fields on screen, in the shape the shared row rules take. Whether the
+  // voucher pays no top-up is judged further down, once the check is known.
+  const typed: RowEdit = {
     tandemMasterId, loadNumber, price, priceOverride, paymentMethod, voucherPaymentMethod,
     voucherNumber, voucherService, voucherAmount, voucherTopup, voucherAccepted, extraBooking,
-    weightSurcharge, cameraFlyerId, notes,
+    weightSurcharge, cameraFlyerId, notes, voucherTopupExempt: false,
   }
 
-  const showVoucherNumber = showsVoucher(edit)
+  const showVoucherNumber = showsVoucher(typed)
 
   const voucherCheck = useVoucherCheck(voucherNumber, showVoucherNumber)
   // No number, no amount. A check that comes back brings the amount the club's
@@ -190,6 +191,12 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
   }, [voucherCheck])
 
   const paid = registration.paid_at != null
+  const edit: RowEdit = {
+    ...typed,
+    voucherTopupExempt: exemptOf({
+      edit: typed, row: registration, check: voucherCheck, free: day?.voucherTopupFree ?? null,
+    }),
+  }
   const verdict = verdictOf({ edit, row: registration, check: voucherCheck })
   const voucherRejectedByList =
     (REJECTED_VOUCHER_STATUSES as readonly string[]).includes(verdict ?? '')
@@ -236,7 +243,9 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
   const covered = prices ? voucherCovered(pricedFields, prices) : 0
   const voucherDifference =
     voucherCheck?.amount != null && prices ? covered - voucherCheck.amount : 0
-  const showVoucherDifference = showVoucherNumber && voucherDifference > 0
+  // A voucher from an exempt year has no difference to decide about: the club
+  // charges none, so there is no block and nothing to tick.
+  const showVoucherDifference = showVoucherNumber && voucherDifference > 0 && !edit.voucherTopupExempt
   // The "damals · heute" line says the same thing as the difference block, so
   // it only stands on its own when there is no difference to decide about.
   const voucherAmountLine =
@@ -244,7 +253,8 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
       ? voucherAmountText(
           voucherCheck,
           voucherCheck.service ? voucherValue(voucherCheck.service, prices) : null,
-          formatEuro
+          formatEuro,
+          edit.voucherTopupExempt ? { year: voucherCheck.datedOn?.slice(0, 4) ?? null } : undefined
         )
       : null
   // The till field stays in place either way and says which of the two it is.
@@ -586,16 +596,18 @@ export default function Detail({ registration, onBack, onSaved, onDirtyChange }:
 
               <label className="field">
                 Gutschein-Leistung
+                {/* No empty choice: every voucher covers the jump at least, and
+                    one nobody picked a service for is Sprung (or the list's Art)
+                    on the server too. */}
                 <select
                   name="voucher_service"
-                  value={voucherService}
+                  value={voucherService || 'jump'}
                   onChange={(e) => {
-                    const next = withVoucherService(edit, e.target.value as VoucherService | '')
+                    const next = withVoucherService(edit, e.target.value as VoucherService)
                     edited(setVoucherService)(next.voucherService)
                     setExtraBooking(next.extraBooking)
                   }}
                 >
-                  <option value="">— auswählen —</option>
                   {VOUCHER_SERVICES.map((v) => (
                     <option key={v.value} value={v.value}>
                       {v.label}

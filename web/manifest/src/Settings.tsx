@@ -4,6 +4,7 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { checkPaths, createBackup, getSettings, pickerAvailable, pickPath, putSettings } from './api'
 import type { MailSettings as MailState } from './api'
+import type { TopupFree } from './pricing'
 import MailSettings from './MailSettings'
 import type { PathChecks, PathState, PickKind, Settings as SettingsType } from './api'
 import { renderRichText, toggleMarker } from './richText'
@@ -221,20 +222,40 @@ function TextEditor({
 type Form = Pick<
   SettingsType,
   'exportDir' | 'jumpLocation' | 'backupDir' | 'contractText' | 'privacyText' | 'voucherListPath' |
-  'manifestLayout'
+  'manifestLayout' | 'voucherTopupFree'
 >
 type FormKey = keyof Form
 
 // In the order the screen shows them, so Verwerfen can go back to the first
 // change the operator would find reading down the page.
 const FORM_KEYS: FormKey[] = [
-  'exportDir', 'backupDir', 'voucherListPath', 'jumpLocation', 'manifestLayout', 'privacyText',
-  'contractText',
+  'exportDir', 'backupDir', 'voucherListPath', 'voucherTopupFree', 'jumpLocation', 'manifestLayout',
+  'privacyText', 'contractText',
 ]
 
 const EMPTY_FORM: Form = {
   exportDir: '', jumpLocation: '', backupDir: '', contractText: '', privacyText: '',
-  voucherListPath: '', manifestLayout: 'table',
+  voucherListPath: '', manifestLayout: 'table', voucherTopupFree: 'never',
+}
+
+// The top-up rule's choices, worded so that Nie and Immer answer the label's
+// question ("when is there no top-up?") without a second reading.
+const TOPUP_FREE_OPTIONS: { value: TopupFree; label: string }[] = [
+  { value: 'never', label: 'Nie' },
+  { value: 'this_year', label: 'Gutscheine aus diesem Jahr' },
+  { value: 'two_years', label: 'Gutscheine der letzten 2 Jahre' },
+  { value: 'three_years', label: 'Gutscheine der letzten 3 Jahre' },
+  { value: 'always', label: 'Immer' },
+]
+
+const TOPUP_FREE_YEARS: Partial<Record<TopupFree, number>> = { this_year: 1, two_years: 2, three_years: 3 }
+
+// What the chosen rule means, from which date on, counted from `year`.
+function topupFreeHint(free: TopupFree, year: number): string {
+  if (free === 'never') return 'Bei jedem Gutschein wird die Differenz zum heutigen Preis angezeigt.'
+  if (free === 'always') return 'Kein Gutschein zahlt einen Aufpreis, egal wie alt.'
+  const from = year - ((TOPUP_FREE_YEARS[free] ?? 1) - 1)
+  return `Kein Aufpreis für Gutscheine, die ab 1.1.${from} ausgestellt wurden.`
 }
 
 type TextKey = 'privacyText' | 'contractText'
@@ -271,6 +292,7 @@ const formOf = (cfg: Form): Form => ({
   privacyText: cfg.privacyText,
   voucherListPath: cfg.voucherListPath,
   manifestLayout: cfg.manifestLayout,
+  voucherTopupFree: cfg.voucherTopupFree,
 })
 
 interface SettingsProps {
@@ -316,6 +338,7 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
   const locationId = useId()
   const backupId = useId()
   const layoutId = useId()
+  const topupFreeId = useId()
 
   function applySettings(cfg: Form) {
     const next = formOf(cfg)
@@ -551,6 +574,33 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
               inputRef={fieldRef('backupDir')}
             />
 
+            <div className="field">
+              <label htmlFor={locationId}>Ort (für Vertragsunterschrift)</label>
+              <input
+                id={locationId}
+                ref={fieldRef('jumpLocation')}
+                aria-describedby={locationMissing ? `${locationId}-warning` : undefined}
+                type="text"
+                value={form.jumpLocation}
+                onChange={(e) => edit('jumpLocation', e.target.value)}
+              />
+              {/* Worth seeing, not blocking: a club setting up its paths may not
+                  have decided yet what goes beside the signature. */}
+              {locationMissing && (
+                <span id={`${locationId}-warning`} className="field-hint warn">
+                  Ort fehlt. Im Vertrag bleibt er neben der Unterschrift leer.
+                </span>
+              )}
+            </div>
+          </section>
+
+          {/*
+            The list and the rule together: the rule counts from the dates the
+            list carries, so without the list only Immer has an effect.
+          */}
+          <section className="panel" aria-label="Gutscheine">
+            <h3 className="panel-title">Gutscheine</h3>
+
             <PathField
               label="Gutscheinliste (Excel-Datei)"
               browseLabel="Gutscheinliste auswählen"
@@ -569,22 +619,21 @@ export default function Settings({ onDirtyChange }: SettingsProps) {
             />
 
             <div className="field">
-              <label htmlFor={locationId}>Ort (für Vertragsunterschrift)</label>
-              <input
-                id={locationId}
-                ref={fieldRef('jumpLocation')}
-                aria-describedby={locationMissing ? `${locationId}-warning` : undefined}
-                type="text"
-                value={form.jumpLocation}
-                onChange={(e) => edit('jumpLocation', e.target.value)}
-              />
-              {/* Worth seeing, not blocking: a club setting up its paths may not
-                  have decided yet what goes beside the signature. */}
-              {locationMissing && (
-                <span id={`${locationId}-warning`} className="field-hint warn">
-                  Ort fehlt. Im Vertrag bleibt er neben der Unterschrift leer.
-                </span>
-              )}
+              <label htmlFor={topupFreeId}>Gutschein ohne Aufpreis einlösen</label>
+              <select
+                id={topupFreeId}
+                ref={fieldRef('voucherTopupFree')}
+                aria-describedby={`${topupFreeId}-hint`}
+                value={form.voucherTopupFree}
+                onChange={(e) => edit('voucherTopupFree', e.target.value as TopupFree)}
+              >
+                {TOPUP_FREE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <span id={`${topupFreeId}-hint`} className="field-hint">
+                {topupFreeHint(form.voucherTopupFree, new Date().getFullYear())}
+              </span>
             </div>
           </section>
 

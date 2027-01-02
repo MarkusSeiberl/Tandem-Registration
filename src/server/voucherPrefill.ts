@@ -10,18 +10,20 @@ type PrefillRow = PricedFields & {
   paid_at: string | null
   price_override: number
   jump_date: string
+  voucher_service_chosen: number | null
 }
 
 /**
  * Fills the Gutschein-Leistung of a voucher row from the club's list, so the
- * manifest does not have to read it off the sheet and type it in. Only an empty
- * field is filled and only on a row nothing was collected on yet: a service the
- * operator chose is their word, and a collected row is money already counted
+ * manifest does not have to read it off the sheet and type it in. Only a service
+ * nobody picked is filled (until the list answers it is Sprung, the least a
+ * voucher covers) and only on a row nothing was collected on yet: a service the
+ * operator picked is their word, and a collected row is money already counted
  * (the same rule `reprice` in voucherFlag.ts follows).
  *
  * A rejected voucher still gets its service — the verdict, not the service,
  * decides what comes off the bill, and the price below is computed with it.
- * An add-on or an Art that maps to nothing leaves the field empty.
+ * An add-on or an Art that maps to nothing leaves the service as it is.
  *
  * Returns whether anything was written. Throws when the list cannot be read;
  * callers treat that as non-fatal.
@@ -62,16 +64,16 @@ export async function prefillVoucherService(db: Database, cfg: Config, id: numbe
   const info = db.prepare(`UPDATE registrations
     SET voucher_service=@voucher_service, extra_booking=@extra_booking, voucher_amount=@voucher_amount,
       price=COALESCE(@price, price)
-    WHERE id=@id AND voucher_service IS NULL AND paid_at IS NULL`)
+    WHERE id=@id AND COALESCE(voucher_service_chosen, 0)=0 AND paid_at IS NULL`)
     .run({ id, ...filled, price: price ?? null })
   return info.changes > 0
 }
 
 // The row, if it is one the prefill may fill: paid by voucher with a number,
-// no service chosen yet and nothing collected.
+// no service picked and nothing collected.
 function readFillable(db: Database, id: number): (PrefillRow & { voucher_number: string }) | null {
   const row = db.prepare('SELECT * FROM registrations WHERE id=?').get(id) as PrefillRow | undefined
   if (!row || row.payment_method !== 'voucher' || !row.voucher_number?.trim() ||
-      row.voucher_service != null || row.paid_at) return null
+      row.voucher_service_chosen || row.paid_at) return null
   return { ...row, voucher_number: row.voucher_number }
 }

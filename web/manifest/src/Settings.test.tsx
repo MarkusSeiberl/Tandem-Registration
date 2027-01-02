@@ -20,7 +20,7 @@ const CONFIG: SettingsType = {
   privacyText: 'Datenschutzinformation …',
   jumpLocation: 'Freistadt',
   backupDir: '',
-  voucherListPath: '', manifestLayout: 'table',
+  voucherListPath: '', manifestLayout: 'table', voucherTopupFree: 'never',
   prices: { jump: 270, video: 100, video_photo: 120, weight_over_90: 40, weight_over_100: 60 },
   payouts: {
     tandem_master: 45, video: 60, video_photo: 80, weight_over_90: 15, weight_over_100: 25,
@@ -51,7 +51,7 @@ describe('Settings', () => {
     expect(vi.mocked(api.putSettings).mock.calls[0][0]).toEqual({
       exportDir: 'C:/Tandem', jumpLocation: 'Linz', backupDir: '',
       contractText: 'Beförderungsvertrag …', privacyText: 'Datenschutzinformation …',
-      voucherListPath: '', manifestLayout: 'table',
+      voucherListPath: '', manifestLayout: 'table', voucherTopupFree: 'never',
     })
   })
 
@@ -67,6 +67,41 @@ describe('Settings', () => {
     await waitFor(() => expect(api.putSettings).toHaveBeenCalled())
     expect(vi.mocked(api.putSettings).mock.calls[0][0])
       .toMatchObject({ manifestLayout: 'cards' })
+  })
+
+  it('chooses how far back vouchers pay no top-up, and says from when', async () => {
+    const year = new Date().getFullYear()
+    render(<Settings />)
+    const rule = await screen.findByLabelText('Gutschein ohne Aufpreis einlösen')
+    expect(rule).toHaveValue('never')
+    expect(rule).toHaveAccessibleDescription('Bei jedem Gutschein wird die Differenz zum heutigen Preis angezeigt.')
+    expect(within(rule).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Nie', 'Gutscheine aus diesem Jahr', 'Gutscheine der letzten 2 Jahre',
+      'Gutscheine der letzten 3 Jahre', 'Immer',
+    ])
+
+    await userEvent.selectOptions(rule, 'Gutscheine der letzten 2 Jahre')
+    expect(rule).toHaveAccessibleDescription(
+      `Kein Aufpreis für Gutscheine, die ab 1.1.${year - 1} ausgestellt wurden.`)
+    await userEvent.selectOptions(rule, 'Gutscheine aus diesem Jahr')
+    expect(rule).toHaveAccessibleDescription(
+      `Kein Aufpreis für Gutscheine, die ab 1.1.${year} ausgestellt wurden.`)
+    await userEvent.selectOptions(rule, 'Gutscheine der letzten 3 Jahre')
+    expect(rule).toHaveAccessibleDescription(
+      `Kein Aufpreis für Gutscheine, die ab 1.1.${year - 2} ausgestellt wurden.`)
+    await userEvent.selectOptions(rule, 'Immer')
+    expect(rule).toHaveAccessibleDescription('Kein Gutschein zahlt einen Aufpreis, egal wie alt.')
+
+    await userEvent.selectOptions(rule, 'Gutscheine der letzten 2 Jahre')
+    await userEvent.click(screen.getByRole('button', { name: 'Einstellungen speichern' }))
+    await waitFor(() => expect(api.putSettings).toHaveBeenCalled())
+    expect(vi.mocked(api.putSettings).mock.calls[0][0]).toMatchObject({ voucherTopupFree: 'two_years' })
+  })
+
+  it('reads the stored top-up rule', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({ ...CONFIG, voucherTopupFree: 'always' })
+    render(<Settings />)
+    expect(await screen.findByLabelText('Gutschein ohne Aufpreis einlösen')).toHaveValue('always')
   })
 
   it('reads the stored layout', async () => {
@@ -143,7 +178,7 @@ describe('Settings', () => {
     })
   })
 
-  it('groups the paths and the backup into blocks of their own', async () => {
+  it('groups the paths, the vouchers and the backup into blocks of their own', async () => {
     render(<Settings />)
     await screen.findByLabelText('Export-Verzeichnis')
 
@@ -153,8 +188,15 @@ describe('Settings', () => {
     expect(within(paths).getByLabelText('Export-Verzeichnis')).toBeInTheDocument()
     expect(within(paths).getByLabelText('Backup-Verzeichnis (leer = Export-Verzeichnis)'))
       .toBeInTheDocument()
-    expect(within(paths).getByLabelText('Gutscheinliste (Excel-Datei)')).toBeInTheDocument()
     expect(within(paths).getByLabelText('Ort (für Vertragsunterschrift)')).toBeInTheDocument()
+
+    // The list and the top-up rule belong together: the rule counts from the
+    // dates the list carries, so without the list only Immer has an effect.
+    const vouchers = screen.getByRole('region', { name: 'Gutscheine' })
+    expect(within(vouchers).getByLabelText('Gutscheinliste (Excel-Datei)')).toBeInTheDocument()
+    expect(within(vouchers).getByLabelText('Gutschein ohne Aufpreis einlösen')).toBeInTheDocument()
+    expect(within(paths).queryByLabelText('Gutscheinliste (Excel-Datei)')).not.toBeInTheDocument()
+    expect(within(paths).queryByLabelText('Gutschein ohne Aufpreis einlösen')).not.toBeInTheDocument()
 
     // The backup button acts on its own; it is not part of what Speichern commits.
     const backup = screen.getByRole('region', { name: 'Datenbank-Backup' })

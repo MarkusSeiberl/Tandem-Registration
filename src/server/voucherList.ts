@@ -45,6 +45,8 @@ export interface VoucherEntry {
   sheetName: string
   /** 1-based sheet row, so the redemption can be written back to it. */
   rowNumber: number
+  /** AusstellDat: when the voucher was issued. The column is optional. */
+  issuedAt: Date | null
   paidAt: Date | null
   /** Set when EinzahlDat holds text instead of a date, e.g. "STORNO". */
   paidText: string | null
@@ -53,6 +55,18 @@ export interface VoucherEntry {
   service: VoucherService | null
   isAddOn: boolean
   redeemedAt: Date | null
+}
+
+/**
+ * The date the top-up exemption is counted from, as YYYY-MM-DD: when the
+ * voucher was issued, or when it was paid if the list does not say. Null when
+ * the list gives neither; such a voucher counts as old.
+ */
+export function voucherDatedOn(
+  entry: Pick<VoucherEntry, 'issuedAt' | 'paidAt'> | null | undefined
+): string | null {
+  const date = entry?.issuedAt ?? entry?.paidAt ?? null
+  return date ? date.toISOString().slice(0, 10) : null
 }
 
 export interface VoucherList {
@@ -188,6 +202,7 @@ export async function readVoucherList(filePath: string): Promise<VoucherList> {
         number,
         sheetName: sheet.name,
         rowNumber,
+        issuedAt: cellDate(at(row, 'ausstelldat')).date,
         paidAt: paid.date,
         paidText: paid.text,
         amount: cellNumber(at(row, 'betrag')),

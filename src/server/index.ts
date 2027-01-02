@@ -15,6 +15,7 @@ import { registerShutdownRoutes } from './routes/shutdown'
 import { registerUpdateRoutes } from './routes/update'
 import type { UpdateControls } from './routes/update'
 import { registerSettingsRoutes } from './routes/settings'
+import { resolveOpenRows, settleVoucherServices } from './voucherFlag'
 import { registerBackupRoutes } from './routes/backup'
 import { registerVoucherRoutes } from './routes/voucher'
 import { registerPickPathRoutes } from './routes/pickPath'
@@ -46,6 +47,9 @@ export function buildServer(
   // Where the guests' photos live; main.ts passes a folder beside the database.
   photosDir: string = path.join(os.tmpdir(), 'tandem-fotos'),
 ): FastifyInstance {
+  // Open voucher rows from before every voucher covered at least the jump get
+  // their service now, so the first list already prices them so.
+  settleVoucherServices(db, cfgRef.current)
   const app = Fastify({ bodyLimit: 5 * 1024 * 1024 }) // signatures
   const sse = new SseHub()
   app.get('/api/health', async () => ({ ok: true }))
@@ -62,7 +66,13 @@ export function buildServer(
   registerCalendarRoutes(app, db)
   registerStatsRoutes(app, db, cfgRef, now)
   registerBackupRoutes(app, db, cfgRef)
-  registerSettingsRoutes(app, cfgRef, persist)
+  registerSettingsRoutes(app, cfgRef, persist, (before, after) => {
+    // A new top-up rule applies to every open tandem at once, so their stored
+    // prices follow now rather than the next time each row is touched.
+    if (before.voucherTopupFree === after.voucherTopupFree) return
+    resolveOpenRows(db, after)
+    sse.broadcast('changed', {})
+  })
   registerFlyerMailRoutes(app, db, cfgRef, mailer)
   registerVoucherRoutes(app, db, cfgRef)
   registerPickPathRoutes(app, pickPath)

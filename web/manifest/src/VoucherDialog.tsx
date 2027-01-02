@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import type { ManifestPatch, Prices, Registration, VoucherService } from './api'
-import { VOUCHER_SERVICES } from './labels'
+import type { ManifestPatch, Prices, Registration } from './api'
+import ServiceChips, { VOUCHER_OF_LEVEL, levelOfVoucher } from './ServiceChips'
 import { REJECTED_VOUCHER_STATUSES, formatEuro, voucherCovered, voucherValue } from './pricing'
 import {
-  amountFromCheck, editOf, fieldsToSave, pricedFieldsOf, verdictOf, withVoucherNumber, withVoucherService,
+  amountFromCheck, editOf, exemptOf, fieldsToSave, pricedFieldsOf, verdictOf, withVoucherNumber, withVoucherService,
 } from './rowRules'
+import type { TopupFree } from './pricing'
 import type { RowEdit } from './rowRules'
 import { useVoucherCheck } from './useVoucherCheck'
 import { formatDate, voucherAmountText, voucherServiceText, voucherStatusText } from './voucher'
@@ -13,6 +14,8 @@ import { formatDate, voucherAmountText, voucherServiceText, voucherStatusText } 
 export interface VoucherDialogProps {
   row: Registration                 // re-read from List's rows on every render, so saves show up
   prices: Prices | null
+  // The current top-up rule (from the day tables), to judge a voucher just checked.
+  topupFree: TopupFree | null
   save: (fields: ManifestPatch) => Promise<Registration | null>  // RowSaver.save bound to row.id
   onClose: () => void
   // The row's last failed save (RowSaver.error): the card that would show it
@@ -32,7 +35,7 @@ export interface VoucherDialogProps {
 //
 // List mounts this to open it and unmounts it to close it, as with
 // CollectDialog: there is no `open` prop and no close() to call.
-export default function VoucherDialog({ row, prices, save, onClose, error }: VoucherDialogProps) {
+export default function VoucherDialog({ row, prices, topupFree, save, onClose, error }: VoucherDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const numberRef = useRef<HTMLInputElement>(null)
   const ids = { title: useId(), number: useId(), checks: useId() }
@@ -72,10 +75,14 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
   // As on the detail screen: no number, no amount. A check that comes back
   // brings the amount the club's list names, and the next save carries it; one
   // that could not read the list or is still out leaves the amount alone.
-  const shown: RowEdit = {
+  const typed: RowEdit = {
     ...base,
     voucherNumber,
     voucherAmount: voucherNumber.trim() === '' ? null : amountFromCheck(check, base.voucherAmount),
+  }
+  const shown: RowEdit = {
+    ...typed,
+    voucherTopupExempt: exemptOf({ edit: typed, row, check, free: topupFree }),
   }
   const locked = prices === null
   const verdict = verdictOf({ edit: shown, row, check })
@@ -93,10 +100,14 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
   // number nobody has looked up.
   const covered = prices ? voucherCovered(pricedFieldsOf(shown, verdict), prices) : 0
   const difference = check?.amount != null && prices ? covered - check.amount : 0
-  const showDifference = difference > 0
+  // As on the detail screen: a voucher from an exempt year has nothing to decide.
+  const showDifference = difference > 0 && !shown.voucherTopupExempt
   const amountLine =
     check && prices && !showDifference
-      ? voucherAmountText(check, check.service ? voucherValue(check.service, prices) : null, formatEuro)
+      ? voucherAmountText(
+          check, check.service ? voucherValue(check.service, prices) : null, formatEuro,
+          shown.voucherTopupExempt ? { year: check.datedOn?.slice(0, 4) ?? null } : undefined,
+        )
       : null
 
   // Sends what the change touches against the row as stored, so an amount the
@@ -199,21 +210,18 @@ export default function VoucherDialog({ row, prices, save, onClose, error }: Vou
         </div>
       </div>
 
-      <label className="field">
-        Gutschein-Leistung
-        <select
-          name="voucher_service"
-          value={shown.voucherService}
+      {/* What the voucher covers on top of the jump, as the cards pick it.
+          Every voucher covers the jump at least, so no chip means Sprung. */}
+      <div className="field">
+        <ServiceChips
+          label="Gutschein-Zusatzleistung"
+          level={levelOfVoucher(shown.voucherService)}
+          prices={prices}
           disabled={locked}
-          onChange={(e) => send(withVoucherService(shown, e.target.value as VoucherService | ''))}
-        >
-          <option value="">— auswählen —</option>
-          {VOUCHER_SERVICES.map((v) => (
-            <option key={v.value} value={v.value}>{v.label}</option>
-          ))}
-        </select>
+          onChange={(l) => send(withVoucherService(shown, VOUCHER_OF_LEVEL[l]))}
+        />
         <span className="field-hint">Was der Gutschein abdeckt. Wird vom Preis abgezogen.</span>
-      </label>
+      </div>
 
       {redemptionLine && <p className="field-hint">{redemptionLine}</p>}
 

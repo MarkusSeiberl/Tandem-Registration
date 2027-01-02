@@ -82,7 +82,7 @@ function makeRow(overrides: Partial<Registration>): Registration {
     voucher_redeemed_at: null,
     voucher_redeem_synced_at: null,
     voucher_check_status: null,
-    voucher_list_service: null,
+    voucher_list_service: null, voucher_dated_on: null, voucher_topup_exempt: null,
     voucher_check_detail: null,
     voucher_accepted: 0,
     ...overrides,
@@ -102,7 +102,7 @@ describe('List', () => {
     vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
     // A day running on exactly what the settings say: nothing to warn about.
     vi.mocked(api.dayTables).mockResolvedValue({
-      prices: PRICES, payouts: PAYOUTS, frozen: true,
+      prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     })
     vi.mocked(api.dayManager).mockResolvedValue({ name: '' })
@@ -461,7 +461,7 @@ describe('List', () => {
     const olderDay = {
       prices: { ...PRICES, jump: 250 },
       payouts: PAYOUTS,
-      frozen: true,
+      frozen: true, voucherTopupFree: 'never' as const,
       current: { prices: PRICES, payouts: PAYOUTS },
     }
 
@@ -471,7 +471,7 @@ describe('List', () => {
       // The server moves the day; from then on it answers that the two agree.
       vi.mocked(api.repriceDay).mockImplementation(async () => {
         vi.mocked(api.dayTables).mockResolvedValue({
-          prices: PRICES, payouts: PAYOUTS, frozen: true,
+          prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
           current: { prices: PRICES, payouts: PAYOUTS },
         })
         return { updated: 1 }
@@ -673,7 +673,7 @@ describe('List', () => {
       vi.mocked(api.masters).mockResolvedValue([])
       vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
       vi.mocked(api.dayTables).mockResolvedValue({
-        prices: PRICES, payouts: PAYOUTS, frozen: true,
+        prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
         current: { prices: PRICES, payouts: PAYOUTS },
       })
       vi.mocked(api.dayManager).mockResolvedValue({ name: '' })
@@ -1080,7 +1080,7 @@ describe('List', () => {
       vi.mocked(api.masters).mockResolvedValue([])
       vi.mocked(api.pendingRedemptions).mockResolvedValue({ count: 0 })
       vi.mocked(api.dayTables).mockResolvedValue({
-        prices: PRICES, payouts: PAYOUTS, frozen: true,
+        prices: PRICES, payouts: PAYOUTS, frozen: true, voucherTopupFree: 'never' as const,
         current: { prices: PRICES, payouts: PAYOUTS },
       })
       vi.mocked(api.dayManager).mockResolvedValue({ name: '' })
@@ -1316,7 +1316,7 @@ describe('List', () => {
       vi.mocked(api.checkVoucher).mockResolvedValue({
         configured: false, readable: false, status: null, number: null, paidAt: null,
         paidText: null, amount: null, art: null, service: null, isAddOn: false,
-        redeemedAt: null, error: null,
+        redeemedAt: null, datedOn: null, error: null,
       })
       const row = makeRow({
         id: 1, first_name: 'Anna', last_name: 'Muster', price: 0,

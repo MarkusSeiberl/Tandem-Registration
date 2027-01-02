@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 
-// Line glyphs for the manifest cards' service pills (Leistung,
-// Gutschein-Leistung), drawn in the stroke style of CheckIcon and TrashIcon.
-// All share one size; Video + Foto is two of them side by side.
+// Line glyphs for the manifest's chips (Gutschein, Video, Foto), drawn in the
+// stroke style of CheckIcon and TrashIcon. All share one size.
 const HEIGHT = 20
 
 function Glyph({ width = 24, children }: { width?: number; children: ReactNode }) {
@@ -35,18 +34,6 @@ export function VoucherIcon() {
   )
 }
 
-// nur Sprung: a canopy with the jumper hanging below it.
-export function JumpIcon() {
-  return (
-    <Glyph>
-      <path d="M3 10C4 5.5 7.8 3 12 3s8 2.5 9 7" />
-      <path d="M3 10q2.25-1.4 4.5 0q2.25-1.4 4.5 0q2.25-1.4 4.5 0q2.25-1.4 4.5 0" />
-      <path d="M3 10l9 7 9-7" />
-      <circle cx="12" cy="19.5" r="1.5" fill="currentColor" />
-    </Glyph>
-  )
-}
-
 // Video: a video camera.
 export function VideoIcon() {
   return (
@@ -58,22 +45,11 @@ export function VideoIcon() {
 }
 
 // Foto: a still camera.
-function PhotoIcon() {
+export function PhotoIcon() {
   return (
     <Glyph>
       <path d="M4 8h3l2-2.5h6L17 8h3v11H4z" />
       <circle cx="12" cy="13.5" r="3" />
     </Glyph>
-  )
-}
-
-// Video + Foto: the video camera and the still camera side by side, each at
-// full size, so its pill is a stretched circle rather than a cramped one.
-export function VideoPhotoIcon() {
-  return (
-    <span className="video-photo-icon">
-      <VideoIcon />
-      <PhotoIcon />
-    </span>
   )
 }

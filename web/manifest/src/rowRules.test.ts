@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Registration, VoucherCheck } from './api'
 import {
-  amountFromCheck, changedFields, dueOf, editOf, patchOf, verdictOf, withVoucherNumber, withVoucherService,
+  amountFromCheck, changedFields, dueOf, editOf, exemptOf, patchOf, verdictOf, withVoucherNumber, withVoucherService,
 } from './rowRules'
 
 const PRICES = {
@@ -46,7 +46,7 @@ function makeRegistration(overrides: Partial<Registration> = {}): Registration {
     voucher_redeemed_at: null,
     voucher_redeem_synced_at: null,
     voucher_check_status: null,
-    voucher_list_service: null,
+    voucher_list_service: null, voucher_dated_on: null, voucher_topup_exempt: null,
     voucher_check_detail: null,
     voucher_accepted: 0,
     ...overrides,
@@ -60,6 +60,11 @@ function dueFor(row: Registration, edit = editOf(row)): number {
 }
 
 describe('rowRules', () => {
+  it('prices a voucher without a service as the jump, the least a voucher covers', () => {
+    const row = makeRegistration({ payment_method: 'voucher', voucher_number: '26-001', voucher_service: null })
+    expect(dueFor(row)).toBe(0)
+  })
+
   it('patchOf matches what the detail screen sends', () => {
     const voucherRow = makeRegistration({
       tandem_master_id: 3, load_number: 4, payment_method: 'voucher',
@@ -177,7 +182,7 @@ describe('rowRules', () => {
     const check: VoucherCheck = {
       configured: true, readable: true, status: 'ok', number: '26-001', paidAt: '2026-01-14',
       paidText: null, amount: 355, art: 'Tandem + Video', service: 'jump_video', isAddOn: false,
-      redeemedAt: null, error: null,
+      redeemedAt: null, datedOn: null, error: null,
     }
     expect(amountFromCheck(check, 200)).toBe(355)
     // A readable list that does not know the number names no amount, and
@@ -186,5 +191,55 @@ describe('rowRules', () => {
     expect(amountFromCheck({ ...check, readable: false, amount: null }, 200)).toBe(200)
     expect(amountFromCheck({ ...check, configured: false, amount: null }, 200)).toBe(200)
     expect(amountFromCheck(null, 200)).toBe(200)
+  })
+})
+
+describe('exemptOf', () => {
+  const check = (datedOn: string | null): VoucherCheck => ({
+    configured: true, readable: true, status: 'ok', number: '26-009', paidAt: '2026-01-14',
+    paidText: null, amount: 245, art: 'Tandem', service: 'jump', isAddOn: false,
+    redeemedAt: null, datedOn, error: null,
+  })
+  const onVoucher = {
+    payment_method: 'voucher' as const, voucher_number: '26-009', jump_date: '2026-07-09',
+  }
+
+  it('takes the stored verdict until a check for the number is back', () => {
+    const row = makeRegistration({ ...onVoucher, voucher_topup_exempt: 1 })
+    expect(exemptOf({ edit: editOf(row), row, check: null, free: 'never' })).toBe(true)
+  })
+
+  it('lets a readable check decide for an open row', () => {
+    const row = makeRegistration({ ...onVoucher, voucher_topup_exempt: 0 })
+    expect(exemptOf({ edit: editOf(row), row, check: check('2026-01-10'), free: 'this_year' })).toBe(true)
+    expect(exemptOf({ edit: editOf(row), row, check: check('2025-12-31'), free: 'this_year' })).toBe(false)
+    // A list that could not be read says nothing about the date: the stored
+    // verdict stands. Under 'always' every voucher is exempt anyway.
+    expect(exemptOf({
+      edit: editOf(row), row, check: { ...check('2026-01-10'), readable: false }, free: 'this_year',
+    })).toBe(false)
+    expect(exemptOf({
+      edit: editOf(row), row, check: { ...check(null), readable: false }, free: 'always',
+    })).toBe(true)
+  })
+
+  it('keeps a collected row on the verdict it was collected under', () => {
+    const row = makeRegistration({ ...onVoucher, voucher_topup_exempt: 0, paid_at: '2026-07-09T10:00:00.000Z' })
+    expect(exemptOf({ edit: editOf(row), row, check: check('2026-01-10'), free: 'always' })).toBe(false)
+  })
+
+  it('is no question for a guest who does not pay by voucher', () => {
+    const row = makeRegistration({ payment_method: 'cash', voucher_topup_exempt: 1 })
+    expect(exemptOf({ edit: editOf(row), row, check: null, free: 'always' })).toBe(false)
+  })
+
+  it('travels into the pricing but never into the save', () => {
+    const row = makeRegistration({
+      ...onVoucher, voucher_service: 'jump', voucher_topup: 1, voucher_amount: 245, voucher_topup_exempt: 1,
+    })
+    expect(editOf(row).voucherTopupExempt).toBe(true)
+    expect(dueOf(editOf(row), null, PRICES)).toBe(0)
+    expect(dueOf({ ...editOf(row), voucherTopupExempt: false }, null, PRICES)).toBe(25)
+    expect(patchOf(editOf(row), 0)).not.toHaveProperty('voucher_topup_exempt')
   })
 })

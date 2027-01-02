@@ -10,18 +10,15 @@ item once it exists, and tick the item when it is merged.
 
 - [ ] **Manifest for solo jumpers** *(large – break down into smaller items
   before starting)*
-- [ ] **Voucher price difference: one year without it** – a voucher bought
-  within the last year is honoured at today's price with no difference
-  warning; only older vouchers show the "Gutschein damals … Differenz" block.
-  Open: which dates the year is measured between (paid date in the club's
-  list → jump date?), and whether the limit should be a setting. –
-  spec `docs/superpowers/specs/2026-12-28-gutschein-aufpreis-frist-design.md`
 - [ ] **Split the bill** – let a guest pay one bill with more than one
   payment method (for example part cash, part card). Open: where the split
   is entered, and how the Bar/Karte totals and the Tagesabschluss count it.
 
 ## Done
 
+- [x] Voucher price difference: no top-up for vouchers from the chosen
+  years, set under Einstellungen › Gutscheine (2027-01) –
+  spec `docs/superpowers/specs/2026-12-28-gutschein-aufpreis-frist-design.md`
 - [x] Bug: unsaved-changes question asked twice (2026-12)
 - [x] Faster manifest list: edit open tandems directly on cards (2026-12) –
   spec `docs/superpowers/specs/2026-12-17-manifest-liste-direkt-bearbeiten-design.md`
